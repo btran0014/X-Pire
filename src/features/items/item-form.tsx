@@ -18,11 +18,12 @@ import { Chip } from '@/components/chip';
 import { DateField } from '@/components/date-field';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ItemAvatar } from '@/components/item-avatar';
 import { OffCredit } from '@/components/off-credit';
+import { ShelfTag } from '@/components/shelf-tag';
 
 import { productItemName, type Product } from '../products/openfoodfacts';
 import { openBarcodeScanner, openProductSearch } from '../products/picker';
@@ -46,9 +47,17 @@ type ItemFormProps = {
   onSubmit: (values: ItemFormValues, product: ProductDetails) => void;
   /** Extra actions under the save button (edit screen: used up, thrown out, delete). */
   footer?: ReactNode;
+  /** New items: no use-by date until the user picks one or a USDA match supplies it. */
+  askForDate?: boolean;
 };
 
 type Picked = Pick<ShelfLife, 'source_id' | 'name' | 'subtitle'>;
+
+const STORAGE_ICONS = {
+  fridge: 'fridge-variant-outline',
+  freezer: 'snowflake',
+  pantry: 'cupboard-outline',
+} as const;
 
 export function ItemForm({
   initialValues,
@@ -58,16 +67,25 @@ export function ItemForm({
   errorMessage,
   onSubmit,
   footer,
+  askForDate = false,
 }: ItemFormProps) {
   const theme = useTheme();
   const { control, handleSubmit, setValue, formState } = useForm<ItemFormValues>({
     resolver: zodResolver(itemFormSchema),
     defaultValues: initialValues,
   });
-  const [name, storage, purchasedOn, expirySource] = useWatch({
+  const [name, storage, purchasedOn, expiresOn, expirySource] = useWatch({
     control,
-    name: ['name', 'storage', 'purchasedOn', 'expirySource'],
+    name: ['name', 'storage', 'purchasedOn', 'expiresOn', 'expirySource'],
   });
+
+  // Whether the use-by date is a real one (chosen, or from USDA), not the form default.
+  const [dateTouched, setDateTouched] = useState(!askForDate);
+  const [dateMissing, setDateMissing] = useState(false);
+  const markDateSet = () => {
+    setDateTouched(true);
+    setDateMissing(false);
+  };
 
   // Exact product (barcode / Open Food Facts) or generic emoji.
   const [product, setProduct] = useState<ProductDetails>(initialProduct);
@@ -102,6 +120,7 @@ export function ItemForm({
     if (expirySource !== 'foodkeeper' || !suggestedDate) return;
     setValue('expiresOn', suggestedDate, { shouldValidate: true });
   }, [expirySource, suggestedDate, setValue]);
+  const dateSet = dateTouched || (expirySource === 'foodkeeper' && !!suggestedDate);
 
   const choose = (entry: ShelfLife) => {
     setPicked({ source_id: entry.source_id, name: entry.name, subtitle: entry.subtitle });
@@ -123,7 +142,7 @@ export function ItemForm({
 
   const fieldStyle = [
     styles.input,
-    { backgroundColor: theme.backgroundElement, color: theme.text },
+    { backgroundColor: theme.backgroundElement, borderColor: theme.line, color: theme.text },
   ];
 
   return (
@@ -137,34 +156,55 @@ export function ItemForm({
           // iOS: keep content below the navigation header instead of under it.
           contentInsetAdjustmentBehavior="automatic">
           {/* Product */}
-          <View style={styles.productRow}>
-            <ItemAvatar
-              name={name}
-              imageUrl={product.imageUrl}
-              emoji={product.imageUrl ? null : product.emoji}
-              size={64}
-            />
-            <View style={styles.productActions}>
-              <ThemedText type="small" themeColor="textSecondary">
-                {product.barcode
-                  ? [product.brand, `Barcode ${product.barcode}`].filter(Boolean).join(' · ')
-                  : 'Add the exact product for its photo'}
-              </ThemedText>
-              <View style={styles.chips}>
-                <Chip
-                  label="Scan barcode"
-                  selected={false}
-                  onPress={() => openBarcodeScanner(applyProduct)}
-                />
-                <Chip
-                  label={product.barcode ? 'Change' : 'Find product'}
-                  selected={false}
-                  onPress={() => openProductSearch(name, applyProduct)}
-                />
-                {product.barcode ? (
-                  <Chip label="Remove" selected={false} onPress={() => setProduct(NO_PRODUCT)} />
-                ) : null}
+          <View
+            style={[
+              styles.label,
+              { backgroundColor: theme.backgroundElement, borderColor: theme.line },
+            ]}>
+            <View style={styles.labelTop}>
+              <ItemAvatar
+                name={name}
+                imageUrl={product.imageUrl}
+                emoji={product.imageUrl ? null : product.emoji}
+                size={72}
+                style={styles.labelPhoto}
+              />
+              <View style={styles.labelText}>
+                <ThemedText type="default" style={styles.labelName} numberOfLines={2}>
+                  {name.trim() || 'New item'}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary" numberOfLines={2}>
+                  {product.barcode
+                    ? [product.brand, `Barcode ${product.barcode}`].filter(Boolean).join(' · ')
+                    : 'Add the exact product for its photo'}
+                </ThemedText>
               </View>
+              <ShelfTag
+                expiresOn={dateSet ? expiresOn || null : null}
+                notchColor={theme.backgroundElement}
+              />
+            </View>
+            <View style={[styles.chips, styles.labelActions, { borderTopColor: theme.line }]}>
+              <Chip
+                label="Scan barcode"
+                icon="barcode-scan"
+                selected={false}
+                onPress={() => openBarcodeScanner(applyProduct)}
+              />
+              <Chip
+                label={product.barcode ? 'Change' : 'Find product'}
+                icon="magnify"
+                selected={false}
+                onPress={() => openProductSearch(name, applyProduct)}
+              />
+              {product.barcode ? (
+                <Chip
+                  label="Remove"
+                  icon="close"
+                  selected={false}
+                  onPress={() => setProduct(NO_PRODUCT)}
+                />
+              ) : null}
             </View>
           </View>
           {product.imageUrl ? <OffCredit label="Photo: Open Food Facts (CC BY-SA)" /> : null}
@@ -203,7 +243,7 @@ export function ItemForm({
               )}
             />
             {formState.errors.name ? (
-              <ThemedText type="small" themeColor="expired">
+              <ThemedText type="small" themeColor="danger">
                 {formState.errors.name.message}
               </ThemedText>
             ) : null}
@@ -228,6 +268,7 @@ export function ItemForm({
                     <Chip
                       key={loc}
                       label={STORAGE_LABELS[loc]}
+                      icon={STORAGE_ICONS[loc]}
                       selected={field.value === loc}
                       onPress={() => field.onChange(loc)}
                     />
@@ -246,15 +287,19 @@ export function ItemForm({
                 <ThemedText type="smallBold">Quantity</ThemedText>
                 <View style={styles.stepper}>
                   <Chip
-                    label="−"
+                    label=""
+                    icon="minus"
+                    accessibilityLabel="One fewer"
                     selected={false}
                     onPress={() => field.onChange(Math.max(1, field.value - 1))}
                   />
-                  <ThemedText type="smallBold" style={styles.quantity}>
+                  <ThemedText type="title" style={styles.quantity}>
                     {field.value}
                   </ThemedText>
                   <Chip
-                    label="+"
+                    label=""
+                    icon="plus"
+                    accessibilityLabel="One more"
                     selected={false}
                     onPress={() => field.onChange(Math.min(999, field.value + 1))}
                   />
@@ -277,18 +322,24 @@ export function ItemForm({
               name="expiresOn"
               render={({ field }) => (
                 <DateField
-                  label="Expires on"
-                  value={field.value}
+                  label="Use by"
+                  value={dateSet ? field.value : null}
                   minimumDate={purchasedOn}
                   onChange={(value) => {
                     field.onChange(value);
                     setValue('expirySource', 'manual');
+                    markDateSet();
                   }}
                 />
               )}
             />
+            {dateMissing && !dateSet ? (
+              <ThemedText type="small" themeColor="danger">
+                Choose a use-by date, or pick a USDA match under the name.
+              </ThemedText>
+            ) : null}
             {formState.errors.expiresOn ? (
-              <ThemedText type="small" themeColor="expired">
+              <ThemedText type="small" themeColor="danger">
                 {formState.errors.expiresOn.message}
               </ThemedText>
             ) : null}
@@ -302,12 +353,18 @@ export function ItemForm({
             ) : null}
           </View>
 
-          {errorMessage ? <ThemedText themeColor="expired">{errorMessage}</ThemedText> : null}
+          {errorMessage ? <ThemedText themeColor="danger">{errorMessage}</ThemedText> : null}
 
           <Button
             label={submitLabel}
             loading={submitting}
-            onPress={() => void handleSubmit((values) => onSubmit(values, product))()}
+            onPress={() => {
+              if (!dateSet) setDateMissing(true);
+              // Validate everything in one tap, but only save once the date is real.
+              void handleSubmit((values) => {
+                if (dateSet) onSubmit(values, product);
+              })();
+            }}
           />
           {footer}
         </ScrollView>
@@ -336,9 +393,13 @@ function Suggestions({
     );
   }
   return (
-    <ThemedView type="backgroundElement" style={styles.suggestions}>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.suggestionsTitle}>
-        USDA FoodKeeper suggestions
+    <View
+      style={[
+        styles.suggestions,
+        { backgroundColor: theme.backgroundElement, borderColor: theme.line },
+      ]}>
+      <ThemedText type="label" themeColor="textSecondary" style={styles.suggestionsTitle}>
+        USDA FoodKeeper matches
       </ThemedText>
       {results.map((entry) => {
         const hint = suggestExpiry(entry, '2000-01-01');
@@ -358,7 +419,7 @@ function Suggestions({
           </Pressable>
         );
       })}
-    </ThemedView>
+    </View>
   );
 }
 
@@ -378,19 +439,40 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   input: {
-    minHeight: 48,
-    borderRadius: Spacing.three,
+    minHeight: 52,
+    borderRadius: Radius.tag,
+    borderWidth: 1.5,
     paddingHorizontal: Spacing.three,
-    fontSize: 16,
+    fontSize: 17,
+    fontWeight: '600',
   },
-  productRow: {
+  label: {
+    borderRadius: Radius.label,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  labelTop: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
+    alignItems: 'stretch',
+    minHeight: 84,
   },
-  productActions: {
+  labelPhoto: {
+    height: 'auto',
+    alignSelf: 'stretch',
+    borderRadius: 0,
+  },
+  labelText: {
     flex: 1,
-    gap: Spacing.two,
+    justifyContent: 'center',
+    gap: 3,
+    padding: Spacing.three,
+  },
+  labelName: {
+    fontWeight: '700',
+  },
+  labelActions: {
+    padding: Spacing.three,
+    borderTopWidth: StyleSheet.hairlineWidth,
   },
   chips: {
     flexDirection: 'row',
@@ -408,11 +490,13 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   quantity: {
-    minWidth: 28,
+    minWidth: 32,
     textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
   suggestions: {
-    borderRadius: Spacing.three,
+    borderRadius: Radius.label,
+    borderWidth: StyleSheet.hairlineWidth,
     paddingVertical: Spacing.two,
   },
   suggestionsTitle: {
@@ -420,6 +504,8 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.one,
   },
   suggestion: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingVertical: Spacing.two,
     paddingHorizontal: Spacing.three,
     gap: 2,

@@ -9,7 +9,7 @@ import { ItemAvatar } from '@/components/item-avatar';
 import { OffCredit } from '@/components/off-credit';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { normalizeBarcode } from '@/features/products/barcode';
 import { lookupBarcode } from '@/features/products/lookup';
 import {
@@ -81,7 +81,11 @@ export default function ScanBarcodeScreen() {
         <ThemedText style={styles.center}>
           X-Pire needs the camera to scan product barcodes.
         </ThemedText>
-        <Button label="Allow camera" onPress={() => void requestPermission()} />
+        <Button
+          label="Allow camera"
+          icon="camera-outline"
+          onPress={() => void requestPermission()}
+        />
       </Centered>
     );
   }
@@ -123,7 +127,7 @@ export default function ScanBarcodeScreen() {
                   ) : null}
                 </View>
               </View>
-              <Button label="Use this product" onPress={() => done(state.product)} />
+              <Button label="Use this product" icon="check" onPress={() => done(state.product)} />
               <Button label="Scan again" variant="secondary" onPress={rescan} />
               <OffCredit />
             </>
@@ -151,7 +155,7 @@ export default function ScanBarcodeScreen() {
           ) : null}
           {state.step === 'error' ? (
             <>
-              <ThemedText themeColor="expired" style={styles.center}>
+              <ThemedText themeColor="danger" style={styles.center}>
                 {state.message}
               </ThemedText>
               <Button label="Try again" onPress={rescan} />
@@ -186,7 +190,7 @@ const styles = StyleSheet.create({
     width: '78%',
     aspectRatio: 1.8,
     borderWidth: 3,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.label,
   },
   sheetWrap: {
     position: 'absolute',
@@ -197,7 +201,7 @@ const styles = StyleSheet.create({
   sheet: {
     margin: Spacing.three,
     padding: Spacing.three,
-    borderRadius: Spacing.three,
+    borderRadius: Radius.panel,
     gap: Spacing.three,
   },
   row: {

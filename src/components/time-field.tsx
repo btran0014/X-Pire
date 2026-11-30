@@ -2,7 +2,7 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import { format } from 'date-fns';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ThemedText } from './themed-text';
@@ -49,7 +49,11 @@ export function TimeField({ label, hour, minute, onChange }: TimeFieldProps) {
         }
         style={({ pressed }) => [
           styles.button,
-          { backgroundColor: theme.backgroundSelected, opacity: pressed ? 0.7 : 1 },
+          {
+            backgroundColor: theme.backgroundElement,
+            borderColor: theme.line,
+            opacity: pressed ? 0.7 : 1,
+          },
         ]}>
         <ThemedText type="smallBold">{format(value, 'p')}</ThemedText>
       </Pressable>
@@ -63,11 +67,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.three,
-    minHeight: 44,
+    minHeight: 48,
   },
   button: {
-    paddingVertical: Spacing.two,
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.two,
+    borderRadius: Radius.tag,
+    borderWidth: 1.5,
   },
 });

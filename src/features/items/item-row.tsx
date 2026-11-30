@@ -1,94 +1,65 @@
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ItemAvatar } from '@/components/item-avatar';
+import { ShelfTag } from '@/components/shelf-tag';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing, type ThemeColor } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { expiryLabel, expiryStatus, type ExpiryStatus } from '@/lib/dates';
+import { tagFace } from '@/lib/tag-face';
 
-import { quantityChange, useUpdateItem } from './hooks';
-import { STORAGE_LABELS, type Item } from './types';
+import { EXPIRY_SOURCE_LABELS, STORAGE_LABELS, type Item } from './types';
 
-const STATUS_COLOR: Record<ExpiryStatus, ThemeColor> = {
-  expired: 'expired',
-  expiringSoon: 'expiringSoon',
-  fresh: 'fresh',
+type ItemRowProps = {
+  item: Item;
+  /** Show where it is kept (on the All aisle, where it isn't obvious). */
+  showStorage?: boolean;
 };
 
-export function ItemRow({ item }: { item: Item }) {
+/** One shelf label: the product, where its date came from, and the days-left tag. */
+export function ItemRow({ item, showStorage }: ItemRowProps) {
   const theme = useTheme();
-  const update = useUpdateItem();
-  const status = expiryStatus(item.expires_on);
+  const meta = [
+    EXPIRY_SOURCE_LABELS[item.expiry_source],
+    showStorage ? STORAGE_LABELS[item.storage] : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
-  const change = (delta: 1 | -1) =>
-    update.mutate({ id: item.id, changes: quantityChange(item, delta) });
-
-  return (
-    <ThemedView type="backgroundElement" style={styles.row}>
-      <View style={[styles.statusBar, { backgroundColor: theme[STATUS_COLOR[status]] }]} />
-      <Link href={{ pathname: '/item/[id]', params: { id: item.id } }} asChild>
-        <Pressable
-          style={styles.main}
-          accessibilityRole="button"
-          accessibilityLabel={`${item.name}, ${expiryLabel(item.expires_on)}. Edit`}>
-          <ItemAvatar name={item.name} imageUrl={item.image_url} emoji={item.emoji} />
-          <View style={styles.text}>
-            <ThemedText type="smallBold" numberOfLines={1}>
-              {item.name}
-            </ThemedText>
-            <ThemedText type="small" themeColor={STATUS_COLOR[status]}>
-              {expiryLabel(item.expires_on)}
-            </ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {STORAGE_LABELS[item.storage]}
-            </ThemedText>
-          </View>
-        </Pressable>
-      </Link>
-      <View style={styles.stepper}>
-        <StepButton
-          label="−"
-          accessibilityLabel={
-            item.quantity <= 1 ? `Mark ${item.name} as used up` : `Remove one ${item.name}`
-          }
-          onPress={() => change(-1)}
-        />
-        <ThemedText type="smallBold" style={styles.quantity} accessibilityLabel="Quantity">
-          {item.quantity}
-        </ThemedText>
-        <StepButton
-          label="+"
-          accessibilityLabel={`Add one ${item.name}`}
-          onPress={() => change(1)}
-        />
-      </View>
-    </ThemedView>
-  );
-}
-
-function StepButton({
-  label,
-  accessibilityLabel,
-  onPress,
-}: {
-  label: string;
-  accessibilityLabel: string;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
   return (
     <Pressable
+      onPress={() => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      onPress={onPress}
-      hitSlop={6}
+      accessibilityLabel={`${item.name}${item.quantity > 1 ? `, ${item.quantity} of them` : ''}, ${tagFace(item.expires_on).spoken}. ${meta}`}
+      accessibilityHint="Opens the item to edit it or mark it used"
       style={({ pressed }) => [
-        styles.stepButton,
-        { backgroundColor: theme.backgroundSelected, opacity: pressed ? 0.7 : 1 },
+        styles.row,
+        {
+          backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement,
+          borderColor: theme.line,
+        },
       ]}>
-      <ThemedText type="smallBold">{label}</ThemedText>
+      <ItemAvatar
+        name={item.name}
+        imageUrl={item.image_url}
+        emoji={item.emoji}
+        size={64}
+        style={styles.photo}
+      />
+      <View style={styles.info}>
+        <ThemedText type="default" style={styles.name} numberOfLines={2}>
+          {item.name}
+          {item.quantity > 1 ? (
+            <ThemedText
+              type="default"
+              themeColor="textSecondary">{`  ×${item.quantity}`}</ThemedText>
+          ) : null}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
+          {meta}
+        </ThemedText>
+      </View>
+      <ShelfTag expiresOn={item.expires_on} notchColor={theme.backgroundElement} />
     </Pressable>
   );
 }
@@ -96,42 +67,25 @@ function StepButton({
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: Spacing.three,
-    overflow: 'hidden',
+    alignItems: 'stretch',
     minHeight: 72,
+    borderRadius: Radius.label,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
   },
-  statusBar: {
-    width: 5,
+  photo: {
+    height: 'auto',
     alignSelf: 'stretch',
+    borderRadius: 0,
   },
-  main: {
+  info: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingVertical: Spacing.two,
+    justifyContent: 'center',
+    gap: 3,
+    paddingVertical: Spacing.two + 4,
     paddingHorizontal: Spacing.three,
   },
-  text: {
-    flex: 1,
-    gap: 2,
-  },
-  stepper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    paddingRight: Spacing.three,
-  },
-  stepButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  quantity: {
-    minWidth: 20,
-    textAlign: 'center',
+  name: {
+    fontWeight: '700',
   },
 });

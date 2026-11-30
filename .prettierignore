@@ -5,3 +5,6 @@ package-lock.json
 assets/
 supabase/config.jsonc
 supabase/.temp/
+
+# Impeccable design scratch (decision pages, captures)
+.impeccable/

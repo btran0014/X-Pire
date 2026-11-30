@@ -5,7 +5,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { DateField } from '@/components/date-field';
-import { PlaceholderCard } from '@/components/placeholder-card';
+import { Panel } from '@/components/placeholder-card';
 import { Screen } from '@/components/screen';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
@@ -60,9 +60,9 @@ export default function ScanScreen() {
 
   return (
     <Screen
-      title="Scan receipt"
-      subtitle="Photograph a grocery receipt to add its items in one go.">
-      <PlaceholderCard
+      title="Scan"
+      subtitle="Photograph a grocery receipt. Every line comes back with a use-by tag.">
+      <Panel
         title="Tips for a good scan"
         body="Lay the receipt flat in good light and fit all the item lines in the frame. Long receipts: scan them in two parts."
       />
@@ -70,9 +70,15 @@ export default function ScanScreen() {
       <DateField label="Bought on" value={purchasedOn} onChange={setPurchasedOn} />
 
       <View style={styles.actions}>
-        <Button label="Take photo" disabled={busy} onPress={() => void scan('camera')} />
+        <Button
+          label="Take photo"
+          icon="camera-outline"
+          disabled={busy}
+          onPress={() => void scan('camera')}
+        />
         <Button
           label="Choose from photos"
+          icon="image-outline"
           variant="secondary"
           disabled={busy}
           onPress={() => void scan('library')}
@@ -88,7 +94,7 @@ export default function ScanScreen() {
         </View>
       ) : null}
       {status.step === 'error' ? (
-        <ThemedText themeColor="expired" accessibilityLiveRegion="polite">
+        <ThemedText themeColor="danger" accessibilityLiveRegion="polite">
           {status.message}
         </ThemedText>
       ) : null}

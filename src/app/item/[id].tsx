@@ -48,7 +48,7 @@ export default function EditItemScreen() {
   const onDelete = async () => {
     const ok = await confirm(
       'Delete item?',
-      `"${current.name}" will be removed permanently. To keep it in your history, use "Used it up" or "Threw it out" instead.`,
+      `"${current.name}" will be removed permanently. To keep it in your history, use "Used it up" or "Threw out" instead.`,
       'Delete',
     );
     if (ok) remove.mutate(current.id, { onSuccess: close });
@@ -77,6 +77,7 @@ export default function EditItemScreen() {
             <View style={styles.flex}>
               <Button
                 label="Used it up"
+                icon="check"
                 variant="secondary"
                 disabled={busy}
                 onPress={() => setStatus('consumed')}
@@ -84,14 +85,21 @@ export default function EditItemScreen() {
             </View>
             <View style={styles.flex}>
               <Button
-                label="Threw it out"
+                label="Threw out"
+                icon="trash-can-outline"
                 variant="secondary"
                 disabled={busy}
                 onPress={() => setStatus('discarded')}
               />
             </View>
           </View>
-          <Button label="Delete" variant="danger" disabled={busy} onPress={onDelete} />
+          <Button
+            label="Delete"
+            icon="delete-outline"
+            variant="danger"
+            disabled={busy}
+            onPress={onDelete}
+          />
         </View>
       }
     />

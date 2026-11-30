@@ -1,68 +1,63 @@
 import { router } from 'expo-router';
 import { useMemo, useState, type ReactElement } from 'react';
-import {
-  ActivityIndicator,
-  Platform,
-  RefreshControl,
-  SectionList,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LayoutAnimationConfig,
+  LinearTransition,
+  ReduceMotion,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AisleTabs, type AisleTab } from '@/components/aisle-tabs';
 import { Button } from '@/components/button';
-import { Chip } from '@/components/chip';
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, MaxContentWidth, Spacing, type ThemeColor } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import { describeError } from '@/lib/errors';
+import { MaxContentWidth, Radius, Spacing, TouchTarget } from '@/constants/theme';
 import { useActiveItems } from '@/features/items/hooks';
 import { ItemRow } from '@/features/items/item-row';
 import { groupItems } from '@/features/items/logic';
 import { STORAGE_LABELS, STORAGE_LOCATIONS, type StorageLocation } from '@/features/items/types';
+import { useTheme } from '@/hooks/use-theme';
+import { daysUntil } from '@/lib/dates';
+import { describeError } from '@/lib/errors';
 
-const SECTION_COLOR: Record<string, ThemeColor> = {
-  expired: 'expired',
-  expiringSoon: 'expiringSoon',
-  fresh: 'fresh',
-};
+type Aisle = StorageLocation | 'all';
+
+// The one authored motion: rows settle into place as items are used up or added.
+// Reduce Motion (system setting) turns all three off.
+const layout = LinearTransition.duration(220).reduceMotion(ReduceMotion.System);
+const entering = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
+const exiting = FadeOut.duration(160).reduceMotion(ReduceMotion.System);
 
 export default function FridgeScreen() {
   const theme = useTheme();
   const items = useActiveItems();
-  const [storage, setStorage] = useState<StorageLocation | null>(null);
-  const sections = useMemo(() => groupItems(items.data ?? [], { storage }), [items.data, storage]);
-  const total = items.data?.length ?? 0;
+  const [aisle, setAisle] = useState<Aisle>('all');
 
-  const header = (
-    <View style={styles.header}>
-      <View style={styles.titleRow}>
-        <View style={styles.titleText}>
-          <ThemedText type="subtitle" accessibilityRole="header">
-            Fridge
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            {total === 0 ? 'Nothing tracked yet' : `${total} item${total === 1 ? '' : 's'}`}
-          </ThemedText>
-        </View>
-        <Button label="+ Add" onPress={() => router.push('/item/new')} />
-      </View>
-      {total > 0 ? (
-        <View style={styles.filters}>
-          <Chip label="All" selected={storage === null} onPress={() => setStorage(null)} />
-          {STORAGE_LOCATIONS.map((loc) => (
-            <Chip
-              key={loc}
-              label={STORAGE_LABELS[loc]}
-              selected={storage === loc}
-              onPress={() => setStorage(loc)}
-            />
-          ))}
-        </View>
-      ) : null}
-    </View>
+  const all = useMemo(() => items.data ?? [], [items.data]);
+  const rows = useMemo(
+    () => groupItems(all, { storage: aisle === 'all' ? null : aisle }).flatMap((s) => s.data),
+    [all, aisle],
   );
+  const total = all.length;
+  const dueThisWeek = all.filter((i) => daysUntil(i.expires_on) <= 7).length;
+
+  const tabs: AisleTab<Aisle>[] = [
+    { value: 'all', label: 'All', count: total },
+    ...STORAGE_LOCATIONS.map((loc) => ({
+      value: loc,
+      label: STORAGE_LABELS[loc],
+      count: all.filter((i) => i.storage === loc).length,
+    })),
+  ];
+
+  let summary = 'Nothing tracked yet';
+  if (total > 0) {
+    summary = `${total} item${total === 1 ? '' : 's'}`;
+    summary += dueThisWeek > 0 ? ` · ${dueThisWeek} need you this week` : ' · all fresh';
+  }
 
   let empty: ReactElement | undefined;
   if (items.isPending) {
@@ -70,51 +65,89 @@ export default function FridgeScreen() {
   } else if (items.isError) {
     empty = (
       <View style={styles.empty}>
-        <ThemedText themeColor="expired" style={styles.centerText}>
+        <ThemedText themeColor="danger" style={styles.centerText}>
           {describeError(items.error, "Couldn't load your items.")}
         </ThemedText>
-        <Button label="Try again" variant="secondary" onPress={() => items.refetch()} />
+        <Button label="Try again" variant="secondary" onPress={() => void items.refetch()} />
       </View>
     );
   } else if (total === 0) {
     empty = (
       <View style={styles.empty}>
-        <ThemedText type="smallBold">Your fridge is empty</ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
-          Add items by hand, or scan a grocery receipt to add them all at once.
+        <ThemedText type="title" style={styles.centerText}>
+          Nothing on the shelf
         </ThemedText>
-        <Button label="Scan a receipt" variant="secondary" onPress={() => router.push('/scan')} />
+        <ThemedText themeColor="textSecondary" style={styles.centerText}>
+          Scan your grocery receipt and every line gets a use-by tag. Or add one thing by hand.
+        </ThemedText>
+        <Button
+          label="Add by hand"
+          icon="pencil-plus-outline"
+          variant="secondary"
+          onPress={() => router.push('/item/new')}
+        />
       </View>
     );
-  } else if (sections.length === 0) {
+  } else if (rows.length === 0) {
     empty = (
-      <ThemedText type="small" themeColor="textSecondary" style={styles.centerText}>
-        Nothing in the {STORAGE_LABELS[storage ?? 'fridge'].toLowerCase()}.
-      </ThemedText>
+      <View style={styles.empty}>
+        <ThemedText themeColor="textSecondary" style={styles.centerText}>
+          Nothing in the {STORAGE_LABELS[aisle as StorageLocation].toLowerCase()}.
+        </ThemedText>
+      </View>
     );
   }
 
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <SectionList
-          sections={sections}
+    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        style={[
+          styles.headerBand,
+          { backgroundColor: theme.backgroundElement, borderColor: theme.line },
+        ]}>
+        <View style={styles.header}>
+          <View style={styles.titleRow}>
+            <View style={styles.flex}>
+              <ThemedText type="display" accessibilityRole="header">
+                Fridge
+              </ThemedText>
+              <ThemedText themeColor="textSecondary">{summary}</ThemedText>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Add an item by hand"
+              onPress={() => router.push('/item/new')}
+              style={({ pressed }) => [
+                styles.addButton,
+                { borderColor: theme.line, opacity: pressed ? 0.6 : 1 },
+              ]}>
+              <Icon name="plus" size={26} color={theme.text} />
+            </Pressable>
+          </View>
+        </View>
+        {total > 0 ? (
+          <View style={styles.tabs}>
+            <AisleTabs tabs={tabs} value={aisle} onChange={setAisle} />
+          </View>
+        ) : null}
+      </SafeAreaView>
+
+      {/* Rows already on the shelf appear as they are; only items added later fade in. */}
+      <LayoutAnimationConfig key={aisle} skipEntering>
+        <Animated.FlatList
+          style={styles.flex}
+          data={rows}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <ItemRow item={item} />}
-          renderSectionHeader={({ section }) => (
-            <ThemedText
-              type="smallBold"
-              themeColor={SECTION_COLOR[section.status]}
-              style={styles.sectionHeader}
-              accessibilityRole="header">
-              {section.title} · {section.data.length}
-            </ThemedText>
+          renderItem={({ item }) => (
+            <Animated.View entering={entering} exiting={exiting}>
+              <ItemRow item={item} showStorage={aisle === 'all'} />
+            </Animated.View>
           )}
-          ListHeaderComponent={header}
+          itemLayoutAnimation={layout}
           ListEmptyComponent={empty}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          stickySectionHeadersEnabled={false}
-          contentContainerStyle={styles.content}
+          ItemSeparatorComponent={Separator}
+          contentContainerStyle={styles.list}
           refreshControl={
             <RefreshControl
               refreshing={items.isRefetching}
@@ -124,49 +157,91 @@ export default function FridgeScreen() {
             />
           }
         />
-      </SafeAreaView>
-    </ThemedView>
+      </LayoutAnimationConfig>
+
+      <View style={styles.scanDock}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/scan')}
+          style={({ pressed }) => [
+            styles.scanBar,
+            { backgroundColor: theme.tint, transform: [{ scale: pressed ? 0.985 : 1 }] },
+          ]}>
+          <Icon name="receipt-text-outline" size={22} color={theme.onTint} />
+          <ThemedText type="default" style={[styles.scanText, { color: theme.onTint }]}>
+            Scan a receipt
+          </ThemedText>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
+function Separator() {
+  return <View style={styles.separator} />;
+}
+
 const styles = StyleSheet.create({
-  container: {
+  flex: {
     flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'center',
   },
-  safeArea: {
-    flex: 1,
-    maxWidth: MaxContentWidth,
-  },
-  content: {
-    paddingHorizontal: Spacing.four,
-    paddingTop: Platform.OS === 'web' ? Spacing.six + Spacing.four : Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.four,
+  headerBand: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   header: {
-    gap: Spacing.three,
-    marginBottom: Spacing.two,
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.two,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
   },
   titleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: Spacing.three,
   },
-  titleText: {
-    flex: 1,
+  addButton: {
+    width: TouchTarget,
+    height: TouchTarget,
+    borderRadius: Radius.label,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  filters: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
+  tabs: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
   },
-  sectionHeader: {
-    marginTop: Spacing.three,
-    marginBottom: Spacing.two,
+  list: {
+    padding: Spacing.three,
+    paddingBottom: Spacing.four,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
   },
   separator: {
-    height: Spacing.two,
+    height: 10,
+  },
+  scanDock: {
+    paddingHorizontal: Spacing.three,
+    paddingBottom: Spacing.three,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+  },
+  scanBar: {
+    minHeight: 56,
+    borderRadius: Radius.panel - 2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+  },
+  scanText: {
+    fontSize: 17,
+    fontWeight: '800',
   },
   spinner: {
     marginTop: Spacing.five,
@@ -175,6 +250,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.three,
     marginTop: Spacing.five,
+    paddingHorizontal: Spacing.four,
   },
   centerText: {
     textAlign: 'center',

@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import type { DateFieldProps } from './date-field';
@@ -15,7 +15,7 @@ export function DateField({ label, value, onChange, minimumDate }: DateFieldProp
       <ThemedText type="smallBold">{label}</ThemedText>
       {createElement('input', {
         type: 'date',
-        value,
+        value: value ?? '',
         min: minimumDate,
         'aria-label': label,
         onChange: (e: { target: { value: string } }) => {
@@ -23,11 +23,13 @@ export function DateField({ label, value, onChange, minimumDate }: DateFieldProp
         },
         style: {
           font: 'inherit',
+          fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
           fontWeight: 600,
           padding: `${Spacing.two}px ${Spacing.three}px`,
-          borderRadius: Spacing.two,
-          border: 'none',
-          background: theme.backgroundSelected,
+          minHeight: 44,
+          borderRadius: Radius.tag,
+          border: `1.5px solid ${theme.line}`,
+          background: theme.backgroundElement,
           color: theme.text,
           colorScheme: 'light dark',
         },
@@ -42,6 +44,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.three,
-    minHeight: 44,
+    minHeight: 48,
   },
 });

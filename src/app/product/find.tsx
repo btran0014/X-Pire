@@ -8,7 +8,7 @@ import { ItemAvatar } from '@/components/item-avatar';
 import { OffCredit } from '@/components/off-credit';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import {
   ProductLookupError,
   productItemName,
@@ -62,13 +62,18 @@ export default function FindProductScreen() {
                 accessibilityLabel="Search products"
                 style={[
                   styles.input,
-                  { backgroundColor: theme.backgroundElement, color: theme.text },
+                  {
+                    backgroundColor: theme.backgroundElement,
+                    borderColor: theme.line,
+                    color: theme.text,
+                  },
                 ]}
               />
-              <Button label="Search" onPress={submit} loading={search.isPending} />
+              <Button label="Search" icon="magnify" onPress={submit} loading={search.isPending} />
             </View>
             <Button
               label="Scan the barcode instead"
+              icon="barcode-scan"
               variant="secondary"
               onPress={() => {
                 router.back();
@@ -76,7 +81,7 @@ export default function FindProductScreen() {
               }}
             />
             {search.isError ? (
-              <ThemedText themeColor="expired">
+              <ThemedText themeColor="danger">
                 {search.error instanceof ProductLookupError
                   ? search.error.message
                   : 'Search failed. Check your connection.'}
@@ -96,7 +101,10 @@ export default function FindProductScreen() {
             onPress={() => choose(item)}
             style={({ pressed }) => [
               styles.result,
-              { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement },
+              {
+                backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement,
+                borderColor: theme.line,
+              },
             ]}>
             <ItemAvatar name={item.name} imageUrl={item.imageUrl} size={56} />
             <View style={styles.flex}>
@@ -129,17 +137,20 @@ const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center' },
   input: {
     flex: 1,
-    minHeight: 48,
-    borderRadius: Spacing.three,
+    minHeight: 52,
+    borderRadius: Radius.tag,
+    borderWidth: 1.5,
     paddingHorizontal: Spacing.three,
-    fontSize: 16,
+    fontSize: 17,
   },
   result: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.three,
     padding: Spacing.two,
-    borderRadius: Spacing.three,
+    minHeight: 72,
+    borderRadius: Radius.label,
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  separator: { height: Spacing.two },
+  separator: { height: 10 },
 });

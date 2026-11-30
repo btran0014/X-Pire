@@ -56,3 +56,10 @@ Thumbs.db
 
 # Test coverage
 coverage/
+
+# Impeccable scratch: keep only surface briefs and config
+.impeccable/mocks/
+.impeccable/questions/
+.impeccable/review/
+.impeccable/*.state.json
+.impeccable/config.local.json

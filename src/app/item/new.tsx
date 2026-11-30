@@ -13,6 +13,7 @@ export default function NewItemScreen() {
   return (
     <ItemForm
       initialValues={initialValues}
+      askForDate
       submitLabel="Add to fridge"
       submitting={add.isPending}
       errorMessage={
