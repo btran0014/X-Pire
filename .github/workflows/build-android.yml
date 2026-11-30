@@ -1,0 +1,39 @@
+name: Build Android app
+
+# Run by hand (Actions tab → Build Android app → Run workflow) for the first install, and again
+# whenever native code changes: a new library with native code, an Expo SDK upgrade, or app.json
+# changes. JS-only changes reach the installed app through the EAS Update published on main.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: EAS build (internal .apk)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags, for the version shown in the app
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: npm
+
+      # Builds on EAS servers; the install link appears on expo.dev when it finishes.
+      - name: Start the build
+        run: |
+          latest="$(git tag --list 'v*' --sort=-v:refname | head -n 1)"
+          export APP_VERSION="${latest#v}"
+          eas build --platform android --profile preview --non-interactive --no-wait

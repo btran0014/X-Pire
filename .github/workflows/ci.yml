@@ -10,7 +10,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a run on main part-way through publishing.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   app:
@@ -92,3 +93,75 @@ jobs:
       # src/types/database.ts must match the migrations (fix: npm run db:push && npm run db:types).
       - name: Database types are up to date
         run: npm run db:types:check
+
+  # Every push to main, after the checks above pass: publish an EAS Update (Android app and
+  # iPhone Expo Go) at the next version, then tag the commit v<version> with a GitHub release.
+  release:
+    name: Publish update and tag version
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [app, build, database]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the version tag and create the release
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Check for the Expo token
+        id: token
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::warning::EXPO_TOKEN secret is not set, so no update was published. See docs/releases.md."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.token.outputs.present == 'true'
+        with:
+          fetch-depth: 0 # tags and history to work out the version
+
+      - uses: actions/setup-node@v7
+        if: steps.token.outputs.present == 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - if: steps.token.outputs.present == 'true'
+        run: npm ci
+
+      - name: Work out the version
+        if: steps.token.outputs.present == 'true'
+        id: version
+        run: node scripts/release-version.js
+
+      - uses: expo/expo-github-action@v8
+        if: steps.token.outputs.present == 'true'
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+          packager: npm
+
+      # EXPO_PUBLIC_* values come from the EAS "production" environment, not GitHub.
+      - name: Publish EAS Update
+        if: steps.token.outputs.present == 'true'
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+          COMMIT_TITLE: ${{ github.event.head_commit.message }}
+        run: |
+          title="$(printf '%s\n' "$COMMIT_TITLE" | head -n 1)"
+          eas update --channel main --environment production --non-interactive \
+            --message "v$APP_VERSION: $title"
+
+      - name: Tag and release
+        if: steps.token.outputs.present == 'true' && steps.version.outputs.tagged != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git tag "v$VERSION"
+          git push origin "v$VERSION"
+          gh release create "v$VERSION" --title "v$VERSION" --generate-notes --verify-tag

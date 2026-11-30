@@ -11,12 +11,16 @@
       "icon": "./assets/images/icon.png"
     },
     "android": {
+      "package": "com.xpire.app",
       "adaptiveIcon": {
         "backgroundColor": "#1E1D23",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "runtimeVersion": {
+        "policy": "fingerprint"
+      }
     },
     "web": {
       "output": "static",
@@ -40,6 +44,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "c9338541-b328-4a86-a298-2134c53c1042"
+      }
+    },
+    "owner": "alishafik"
   }
 }
