@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 import { ThemedText } from './themed-text';
-import { ThemedView } from './themed-view';
 
 type ScreenProps = {
   title: string;
@@ -13,38 +13,46 @@ type ScreenProps = {
   children?: ReactNode;
 };
 
-/** Standard page shell: safe area, title, scrollable content, room for the tab bar. */
+/** A tab screen: label-stock header with the title, then content on the page ground. */
 export function Screen({ title, subtitle, children }: ScreenProps) {
+  const theme = useTheme();
   return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <ScrollView contentContainerStyle={styles.content}>
-          <ThemedText type="subtitle" accessibilityRole="header">
+    <View style={[styles.flex, { backgroundColor: theme.background }]}>
+      <SafeAreaView
+        edges={['top', 'left', 'right']}
+        style={{ backgroundColor: theme.backgroundElement }}>
+        <View style={[styles.header, { borderBottomColor: theme.line }]}>
+          <ThemedText type="display" accessibilityRole="header">
             {title}
           </ThemedText>
           {subtitle ? <ThemedText themeColor="textSecondary">{subtitle}</ThemedText> : null}
-          {children}
-        </ScrollView>
+        </View>
       </SafeAreaView>
-    </ThemedView>
+      <ScrollView contentContainerStyle={styles.content}>{children}</ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  flex: {
     flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'center',
   },
-  safeArea: {
-    flex: 1,
+  header: {
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.three,
+    gap: Spacing.one,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    width: '100%',
     maxWidth: MaxContentWidth,
+    alignSelf: 'center',
   },
   content: {
     gap: Spacing.three,
-    paddingHorizontal: Spacing.four,
-    // Web renders its tab bar at the top, so it needs extra top padding instead.
-    paddingTop: Platform.OS === 'web' ? Spacing.six + Spacing.four : Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.four,
+    padding: Spacing.three,
+    paddingBottom: Spacing.five,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
   },
 });

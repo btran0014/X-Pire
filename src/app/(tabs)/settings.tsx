@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 
-import { PlaceholderCard } from '@/components/placeholder-card';
+import { Panel } from '@/components/placeholder-card';
 import { Screen } from '@/components/screen';
 import { OffCredit } from '@/components/off-credit';
 import { ThemedText } from '@/components/themed-text';
@@ -17,7 +17,7 @@ export default function SettingsScreen() {
     <Screen title="Settings">
       <AccountCard />
       <ReminderSettingsCard />
-      <PlaceholderCard
+      <Panel
         title="Data sources"
         body="Shelf-life estimates: USDA FSIS FoodKeeper (public domain). Receipt reading: Google Gemini."
       />

@@ -46,8 +46,8 @@ says to use the package date), the app asks for the date rather than inventing o
 
 Capabilities today:
 
-- Fridge list grouped into Expired, Expiring soon and Fresh; storage filter; quantity +/−; "Used it up"
-  and "Threw it out" keep history; delete.
+- Fridge list of rows sorted soonest-first, each with a shelf tag showing days left; storage filter;
+  quantity edited on the item screen; "Used it up" and "Threw out" keep history; delete.
 - Receipt scanning: the photo is read by Google Gemini on the server, missing or low-confidence shelf
   lives are filled from USDA FoodKeeper, and the user reviews every item before anything is saved.
 - Exact products and photos from Open Food Facts via barcode scan or an explicit search; every other
@@ -67,7 +67,7 @@ Technical constraints:
   reach the developer's own address.
 
 Terminology: items, Fridge (the main tab), storage locations, expiry status (Expired / Expiring soon /
-Fresh), "Used it up", "Threw it out", receipt review.
+Fresh), "Used it up", "Threw out", receipt review.
 
 Open decisions (not yet made):
 

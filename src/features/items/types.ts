@@ -16,3 +16,10 @@ export const STORAGE_LABELS: Record<StorageLocation, string> = {
   freezer: 'Freezer',
   pantry: 'Pantry',
 };
+
+/** Where an expiry date came from, shown under every item so a date is never unexplained. */
+export const EXPIRY_SOURCE_LABELS: Record<ExpirySource, string> = {
+  ai: 'AI estimate',
+  foodkeeper: 'USDA estimate',
+  manual: 'Your date',
+};

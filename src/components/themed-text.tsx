@@ -1,52 +1,71 @@
-import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
+import { StyleSheet, Text, type TextProps } from 'react-native';
 
-import { Fonts, ThemeColor } from '@/constants/theme';
+import { DisplayFonts, ThemeColor } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+/**
+ * One small scale; rank comes from weight and case more than size.
+ * - display / title: Barlow Condensed, the shelf-label voice (screen and section titles)
+ * - default / small / smallBold: system sans for reading
+ * - label: small uppercase system sans for tabs, units, field names
+ * - numeral: the tag's days-left figure
+ */
 export type ThemedTextProps = TextProps & {
-  type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'link' | 'code';
+  type?: 'display' | 'title' | 'subtitle' | 'default' | 'small' | 'smallBold' | 'label' | 'numeral';
   themeColor?: ThemeColor;
 };
 
 export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
   const theme = useTheme();
-
   return <Text style={[{ color: theme[themeColor ?? 'text'] }, styles[type], style]} {...rest} />;
 }
 
 const styles = StyleSheet.create({
-  small: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 500,
+  display: {
+    fontFamily: DisplayFonts.bold,
+    fontSize: 36,
+    lineHeight: 40,
+    letterSpacing: 0.2,
   },
-  smallBold: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 700,
+  title: {
+    fontFamily: DisplayFonts.bold,
+    fontSize: 24,
+    lineHeight: 28,
+    letterSpacing: 0.2,
+  },
+  /** Alias kept for screens that still say subtitle: same as display. */
+  subtitle: {
+    fontFamily: DisplayFonts.bold,
+    fontSize: 36,
+    lineHeight: 40,
+    letterSpacing: 0.2,
   },
   default: {
     fontSize: 16,
-    lineHeight: 24,
-    fontWeight: 500,
+    lineHeight: 22,
+    fontWeight: '500',
   },
-  title: {
-    fontSize: 48,
-    fontWeight: 600,
-    lineHeight: 52,
-  },
-  subtitle: {
-    fontSize: 32,
-    lineHeight: 44,
-    fontWeight: 600,
-  },
-  link: {
-    lineHeight: 30,
+  small: {
     fontSize: 14,
+    lineHeight: 19,
+    fontWeight: '500',
   },
-  code: {
-    fontFamily: Fonts.mono,
-    fontWeight: Platform.select({ android: 700 }) ?? 500,
+  smallBold: {
+    fontSize: 14,
+    lineHeight: 19,
+    fontWeight: '700',
+  },
+  label: {
     fontSize: 12,
+    lineHeight: 16,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  numeral: {
+    fontFamily: DisplayFonts.extraBold,
+    fontSize: 32,
+    lineHeight: 32,
+    fontVariant: ['tabular-nums'],
   },
 });

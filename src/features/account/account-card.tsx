@@ -4,8 +4,8 @@ import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Panel } from '@/components/placeholder-card';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { confirm } from '@/lib/confirm';
 import { supabase } from '@/lib/supabase';
@@ -102,11 +102,13 @@ export function AccountCard() {
     if (ok) remover.mutate();
   };
 
-  const input = [styles.input, { backgroundColor: theme.backgroundSelected, color: theme.text }];
+  const input = [
+    styles.input,
+    { backgroundColor: theme.background, borderColor: theme.line, color: theme.text },
+  ];
 
   return (
-    <ThemedView type="backgroundElement" style={styles.card}>
-      <ThemedText type="smallBold">{isGuest ? 'Guest account' : 'Account'}</ThemedText>
+    <Panel title={isGuest ? 'Guest account' : 'Account'}>
       <ThemedText type="small" themeColor="textSecondary">
         {isGuest
           ? 'Your items are saved to a guest account on this phone. If you uninstall the app or clear Expo Go’s data, they can’t be recovered. Save them to your email to keep them and use them on other phones.'
@@ -174,7 +176,11 @@ export function AccountCard() {
         <View style={styles.form}>
           {isGuest ? (
             <>
-              <Button label="Save my data to an email" onPress={() => void start('save')} />
+              <Button
+                label="Save my data to an email"
+                icon="email-outline"
+                onPress={() => void start('save')}
+              />
               <Button
                 label="Sign in to an existing account"
                 variant="secondary"
@@ -186,12 +192,14 @@ export function AccountCard() {
           )}
           <Button
             label="Export my items (CSV)"
+            icon="download-outline"
             variant="secondary"
             loading={exporter.isPending}
             onPress={() => exporter.mutate()}
           />
           <Button
             label="Delete my data"
+            icon="delete-outline"
             variant="danger"
             disabled={busy}
             loading={remover.isPending}
@@ -207,28 +215,24 @@ export function AccountCard() {
         </ThemedText>
       ) : null}
       {error ? (
-        <ThemedText type="small" themeColor="expired">
+        <ThemedText type="small" themeColor="danger">
           {error.message}
         </ThemedText>
       ) : null}
-    </ThemedView>
+    </Panel>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: Spacing.three,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-  },
   form: {
     gap: Spacing.two,
   },
   input: {
-    minHeight: 48,
-    borderRadius: Spacing.three,
+    minHeight: 52,
+    borderRadius: Radius.tag,
+    borderWidth: 1.5,
     paddingHorizontal: Spacing.three,
-    fontSize: 16,
+    fontSize: 17,
   },
   code: {
     letterSpacing: 4,

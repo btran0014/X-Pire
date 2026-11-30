@@ -5,7 +5,7 @@ import { Linking, StyleSheet, Switch, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
+import { Panel } from '@/components/placeholder-card';
 import { TimeField } from '@/components/time-field';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
@@ -65,11 +65,15 @@ export function ReminderSettingsCard() {
   return (
     <Card title="Reminders">
       <View style={styles.rowBetween}>
-        <ThemedText type="smallBold">Remind me before food expires</ThemedText>
+        <ThemedText type="smallBold" style={styles.flex}>
+          Remind me before food expires
+        </ThemedText>
         <Switch
           value={current.enabled}
           onValueChange={(enabled) => update({ enabled })}
-          trackColor={{ true: theme.tint, false: theme.backgroundSelected }}
+          trackColor={{ true: theme.tint, false: theme.textSecondary }}
+          ios_backgroundColor={theme.textSecondary}
+          thumbColor="#FFFFFF"
           accessibilityLabel="Expiry reminders"
         />
       </View>
@@ -103,13 +107,14 @@ export function ReminderSettingsCard() {
 
           {permission && permission !== 'granted' ? (
             <View style={styles.field}>
-              <ThemedText type="small" themeColor="expiringSoon">
+              <ThemedText type="small" themeColor="text">
                 {permission === 'denied'
                   ? 'Notifications are turned off for this app in your phone’s settings.'
                   : 'X-Pire needs permission to send notifications.'}
               </ThemedText>
               <Button
                 label={permission === 'denied' ? 'Open phone settings' : 'Allow notifications'}
+                icon="bell-outline"
                 variant="secondary"
                 onPress={() => void askPermission()}
               />
@@ -142,19 +147,12 @@ export function ReminderSettingsCard() {
 }
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <ThemedView type="backgroundElement" style={styles.card}>
-      <ThemedText type="smallBold">{title}</ThemedText>
-      {children}
-    </ThemedView>
-  );
+  return <Panel title={title}>{children}</Panel>;
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: Spacing.three,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
+  flex: {
+    flex: 1,
   },
   rowBetween: {
     flexDirection: 'row',
