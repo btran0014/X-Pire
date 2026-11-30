@@ -339,7 +339,8 @@ app.json, .env.example
   deploying by hand becomes a chore. Needs GitHub secrets for a Supabase access token and the database
   password; run `config diff` / `db push --dry-run` as a gate first.
 - **EAS preview builds / OTA updates per pull request.** Trigger: real builds exist (EAS). Needs an Expo access
-  token secret.
+  token secret. (Publishing an update and tagging a version on every push to `main` is set up: see
+  [releases.md](releases.md).)
 - **Push protection for secrets** (repo setting): only the repo owner can enable it.
 
 ## 11. Costs
