@@ -1,0 +1,8 @@
+# Findings the secret scan (gitleaks) should skip, one fingerprint per line:
+# <commit>:<file>:<rule>:<line>. Only add a finding here once the secret has been revoked.
+
+# Firebase API key for the old Flutter app's Firebase project (x-pire-2e0c5), left in history by
+# google-services.json. The files were removed in "The Great X-Pire Migration" and X-Pire no longer
+# uses Firebase; the key is dead once that project is deleted.
+b1fc62b83c4edeb7200f2f08cb34fcb9aa6fae7d:app/google-services.json:gcp-api-key:18
+54d9df53367082d809b01ff6fb2e8e087e9f18d9:android_backup/app/google-services.json:gcp-api-key:19
