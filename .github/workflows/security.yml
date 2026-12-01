@@ -2,7 +2,7 @@ name: Security
 
 on:
   push:
-    branches: [main, redesign]
+    branches: [main]
   pull_request:
   schedule:
     - cron: '23 6 * * 1' # weekly, Monday 06:23 UTC
