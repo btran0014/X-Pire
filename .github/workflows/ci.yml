@@ -138,7 +138,7 @@ jobs:
         id: version
         run: node scripts/release-version.js
 
-      - uses: expo/expo-github-action@v8
+      - uses: expo/expo-github-action@v9
         if: steps.token.outputs.present == 'true'
         with:
           eas-version: latest
