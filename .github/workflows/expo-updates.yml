@@ -1,0 +1,92 @@
+name: Update Expo packages
+
+# Every Monday (or by hand from the Actions tab): move packages to the versions the installed
+# Expo SDK expects, check the result, and open (or refresh) one pull request with the change.
+# Needs the repo setting "Allow GitHub Actions to create and approve pull requests"
+# (Settings → Actions → General → Workflow permissions).
+on:
+  schedule:
+    - cron: '17 7 * * 1' # Mondays 07:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write # push the update branch
+  pull-requests: write # open the pull request
+
+concurrency:
+  group: expo-updates
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update to the Expo SDK's expected versions
+    runs-on: ubuntu-latest
+    env:
+      BRANCH: automation/expo-package-updates
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Update packages
+        id: fix
+        run: |
+          before="$(npx expo install --check 2>&1 || true)"
+          npx expo install --fix
+          if git diff --quiet -- package.json package-lock.json; then
+            echo "Already up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            printf '%s\n' "$before" | grep 'expected version' > "$RUNNER_TEMP/changes.txt" || true
+          fi
+
+      # The same checks CI runs. A pull request opened by this workflow doesn't start CI by
+      # itself (GitHub's rule for its own token), so this is the check that runs before review.
+      - name: Check the update
+        if: steps.fix.outputs.changed == 'true'
+        run: |
+          npx expo-doctor
+          npm run check
+          npx expo export --platform all --output-dir dist
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          EXPO_PUBLIC_SUPABASE_KEY: ci-placeholder-key
+
+      - name: Open or refresh the pull request
+        if: steps.fix.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -m "Update Expo packages to the SDK's expected versions" -- package.json package-lock.json
+          git push --force origin "$BRANCH"
+
+          {
+            echo "Expo published patch releases for this SDK. This runs \`npx expo install --fix\`:"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/changes.txt"
+            echo '```'
+            echo
+            echo "Before opening this, the workflow ran \`expo-doctor\`, \`npm run check\` and a bundle for all platforms, and they passed."
+            echo "CI doesn't start on its own for PRs opened by GitHub Actions: **close and reopen this PR** to run it before merging."
+            echo
+            echo "Native packages may have changed. After merging, run **Actions → Build Android app** and install the new APK; until then the installed app keeps its current version."
+          } > "$RUNNER_TEMP/body.md"
+
+          existing="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')"
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body-file "$RUNNER_TEMP/body.md"
+            echo "Refreshed PR #$existing."
+          else
+            gh pr create --base main --head "$BRANCH" \
+              --title "Update Expo packages to the SDK's expected versions" \
+              --body-file "$RUNNER_TEMP/body.md"
+          fi

@@ -58,9 +58,21 @@ jobs:
 
       - run: npm ci
 
-      # Library versions compatible with the Expo SDK, config and common setup problems.
+      # Config and common setup problems. Package versions are checked in the next step instead:
+      # Expo ships SDK patch releases every few days, and that drift shouldn't fail unrelated PRs.
       - name: Expo doctor
         run: npx expo-doctor
+        env:
+          EXPO_DOCTOR_SKIP_DEPENDENCY_VERSION_CHECK: '1'
+
+      # Warns (doesn't fail) when packages are behind what the Expo SDK expects. The weekly
+      # "Update Expo packages" workflow opens a PR that fixes it.
+      - name: Expo package versions (warning only)
+        run: |
+          if ! out="$(npx expo install --check 2>&1)"; then
+            echo "$out"
+            echo "::warning title=Expo packages out of date::Merge the weekly Update Expo packages PR, or run npx expo install --fix."
+          fi
 
       # Bundles the app for Android, iOS and web: catches broken imports and platform-specific
       # files that typecheck alone misses. Dummy env values are enough to bundle.
