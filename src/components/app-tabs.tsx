@@ -13,7 +13,7 @@ const TABS: { name: string; title: string; icon: IconName; iconActive: IconName 
   { name: 'settings', title: 'Settings', icon: 'cog-outline', iconActive: 'cog' },
 ];
 
-/** One shared bottom bar on iPhone, Android and web (PRODUCT.md: one shared look). */
+/** One shared bottom bar on iPhone, Android and web, so the app looks the same everywhere. */
 export default function AppTabs() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
