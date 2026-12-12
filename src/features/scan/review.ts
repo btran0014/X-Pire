@@ -1,7 +1,7 @@
 import type { IsoDate } from '@/lib/dates';
 
 import { itemFormSchema } from '../items/form-schema';
-import { emojiFor } from '../products/emoji';
+import { pickEmoji } from '../products/emoji';
 import { productItemName, type Product } from '../products/openfoodfacts';
 import type { ExpirySource, NewItem, StorageLocation } from '../items/types';
 import type { ScanResult } from './api';
@@ -20,14 +20,19 @@ export type ReviewRow = {
   barcode: string | null;
   imageUrl: string | null;
   emoji: string | null;
+  /** Why the AI isn't sure about this line; such rows start unticked. */
+  doubt: string | null;
 };
+
+/** Rows the AI was this unsure about (or flagged with a doubt) start unticked. */
+export const UNSURE_CONFIDENCE = 0.3;
 
 export const scanKey = (receiptId: string) => ['scan', receiptId] as const;
 
 export function toReviewRows(result: ScanResult): ReviewRow[] {
   return result.items.map((item, index) => ({
     key: `${index}`,
-    include: true,
+    include: !item.doubt && item.confidence >= UNSURE_CONFIDENCE,
     name: item.name,
     quantity: item.quantity,
     storage: item.storage,
@@ -39,6 +44,7 @@ export function toReviewRows(result: ScanResult): ReviewRow[] {
     barcode: item.barcode,
     imageUrl: null,
     emoji: item.emoji,
+    doubt: item.doubt ?? null,
   }));
 }
 
@@ -85,7 +91,7 @@ export function rowsToItems(
       brand: row.brand,
       barcode: row.barcode,
       image_url: row.imageUrl,
-      emoji: row.emoji ?? emojiFor(v.name),
+      emoji: pickEmoji(v.name, row.emoji),
     });
   }
 

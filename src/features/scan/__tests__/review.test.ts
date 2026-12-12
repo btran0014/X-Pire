@@ -53,12 +53,37 @@ const rows: ReviewRow[] = toReviewRows({
 });
 
 describe('toReviewRows', () => {
-  it('includes every scanned item by default with stable keys', () => {
+  it('includes scanned items by default with stable keys, but not ones the AI is unsure of', () => {
     expect(rows.map((r) => [r.key, r.include, r.name])).toEqual([
       ['0', true, 'Milk'],
       ['1', true, 'Chicken'],
-      ['2', true, 'Mystery'],
+      ['2', false, 'Mystery'],
     ]);
+  });
+
+  it('starts a row with a doubt unticked and keeps the reason', () => {
+    const [row] = toReviewRows({
+      receiptId: RECEIPT,
+      purchasedOn: PURCHASED,
+      isReceipt: true,
+      items: [
+        {
+          name: 'Batiste',
+          quantity: 1,
+          storage: 'pantry',
+          expiresOn: '2027-11-28',
+          expirySource: 'ai',
+          confidence: 0.9,
+          note: null,
+          brand: null,
+          size: null,
+          barcode: null,
+          emoji: null,
+          doubt: 'Brand also makes dry shampoo',
+        },
+      ],
+    });
+    expect(row).toMatchObject({ include: false, doubt: 'Brand also makes dry shampoo' });
   });
 });
 
@@ -85,7 +110,8 @@ describe('rowsToItems', () => {
   });
 
   it('asks for a date when there is no estimate', () => {
-    expect(rowsToItems(rows, PURCHASED, RECEIPT).errors).toEqual({ '2': 'Pick an expiry date' });
+    const all = rows.map((r) => ({ ...r, include: true }));
+    expect(rowsToItems(all, PURCHASED, RECEIPT).errors).toEqual({ '2': 'Pick an expiry date' });
   });
 
   it('skips excluded rows and validates names and dates', () => {
@@ -97,6 +123,23 @@ describe('rowsToItems', () => {
     const { items, errors } = rowsToItems(edited, PURCHASED, RECEIPT);
     expect(items).toEqual([]);
     expect(Object.keys(errors)).toEqual(['0', '1']);
+  });
+
+  it('saves the emoji from the name rules over a wrong AI emoji', () => {
+    const { items } = rowsToItems(
+      [{ ...rows[0]!, name: 'Pita crackers sea salt', emoji: '🍺' }],
+      PURCHASED,
+      RECEIPT,
+    );
+    expect(items[0]?.emoji).toBe('🍘');
+  });
+
+  it('keeps a food AI emoji when no rule matches, but not a non-food one', () => {
+    const save = (emoji: string) =>
+      rowsToItems([{ ...rows[0]!, name: 'Aussie Bites', emoji }], PURCHASED, RECEIPT).items[0]
+        ?.emoji;
+    expect(save('🍪')).toBe('🍪');
+    expect(save('🗿')).toBe('🍽️');
   });
 
   it('drops the AI confidence once the user sets the date themselves', () => {

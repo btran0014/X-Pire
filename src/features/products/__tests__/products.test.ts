@@ -1,7 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { gs1CheckDigit, hasValidCheckDigit, normalizeBarcode } from '../barcode';
-import { cleanEmoji, DEFAULT_EMOJI, emojiFor } from '../emoji';
+import { FOOD_EMOJI as SERVER_FOOD_EMOJI } from '../../../../supabase/functions/parse-receipt/logic';
+import { cleanEmoji, DEFAULT_EMOJI, emojiFor, FOOD_EMOJI, foodEmoji, pickEmoji } from '../emoji';
 import { cleanBrand, makeThrottle, productItemName, toProduct } from '../openfoodfacts';
 
 describe('barcodes', () => {
@@ -81,11 +82,49 @@ describe('emoji', () => {
     ['2% milk, 1 gallon', '🥛'],
     ['Boneless skinless chicken breast', '🍗'],
     ['Baby spinach, 5 oz', '🥬'],
-    ['Frozen peas, 12 oz', '🧊'],
+    ['Frozen peas, 12 oz', '🫘'],
+    ['Frozen pizza', '🍕'],
+    ['Ice cubes', '🧊'],
     ['Large eggs, 12 count', '🥚'],
+    ['Eggplant', '🍆'],
+    // Issue #23: names the AI gave the wrong emoji
+    ['Pita crackers sea salt', '🍘'],
+    ['Frozen Mixed Fruit', '🍇'],
+    ['Mixed Vegetables', '🥦'],
+    ['Pepsi Cola', '🥤'],
+    ['Raspberry', '🍓'],
+    ['Pot Pie', '🥧'],
+    ['French Onion Soup', '🍲'],
+    // Names the AI got right that the rules must not get wrong
+    ['Lactose-free cream cheese', '🧀'],
+    ['Sweet potato', '🍠'],
+    ['Everything bagels', '🥯'],
+    ['Coriander/Cilantro', '🌿'],
+    ['Chocolate milk', '🥛'],
+    ['Organic herbal chamomile tea', '🍵'],
+    ['Ginger ale', '🥤'],
     ['Mystery item', DEFAULT_EMOJI],
   ])('%s -> %s', (name, emoji) => {
     expect(emojiFor(name)).toBe(emoji);
+  });
+
+  it('prefers the name rules, then a food emoji from the AI, then the plate', () => {
+    expect(pickEmoji('Pita crackers sea salt', '🍺')).toBe('🍘');
+    expect(pickEmoji('Aussie Bites', '🍪')).toBe('🍪');
+    expect(pickEmoji('Aussie Bites', '🗿')).toBe(DEFAULT_EMOJI);
+    expect(pickEmoji('Aussie Bites', null)).toBe(DEFAULT_EMOJI);
+  });
+
+  it('accepts only food and drink emoji from the AI, with or without the variation mark', () => {
+    expect(foodEmoji('🥛')).toBe('🥛');
+    expect(foodEmoji('🍽')).toBe('🍽️');
+    expect(foodEmoji('🗿')).toBeNull();
+    expect(foodEmoji('🧴')).toBeNull();
+    expect(foodEmoji('milk')).toBeNull();
+  });
+
+  it('uses the same food emoji list as the receipt reader', () => {
+    expect(FOOD_EMOJI).toEqual(SERVER_FOOD_EMOJI);
   });
 
   it('only accepts real emoji from the model', () => {

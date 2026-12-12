@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { addDaysIso, todayIso, type IsoDate } from '@/lib/dates';
 
-import { emojiFor } from '../products/emoji';
+import { pickEmoji } from '../products/emoji';
 import type { Item, NewItem } from './types';
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick a date');
@@ -75,6 +75,6 @@ export function formToItem(values: ItemFormValues, product: ProductDetails = NO_
     barcode: product.barcode,
     brand: product.brand,
     image_url: product.imageUrl,
-    emoji: product.emoji ?? emojiFor(values.name),
+    emoji: pickEmoji(values.name, product.emoji),
   };
 }
