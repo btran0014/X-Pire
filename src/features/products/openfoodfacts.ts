@@ -1,6 +1,7 @@
 /**
  * Open Food Facts client (read-only). Called from the phone so its rate limits apply per user:
- * 15 product reads and 10 searches per minute. Searches only run when the user asks.
+ * 15 product reads and 10 searches per minute. Searches run when the user asks, and one at a
+ * time for packaged items on a scanned receipt (to find their photos).
  * Data: ODbL. Photos: CC BY-SA. The app credits "Open Food Facts" wherever photos are shown.
  */
 import { normalizeBarcode } from './barcode';
@@ -106,8 +107,8 @@ const throttledSearch = makeThrottle(6_500);
 
 export class ProductLookupError extends Error {}
 
-async function getJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { headers: HEADERS });
+async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
+  const res = await fetch(url, { headers: HEADERS, signal });
   if (res.status === 429 || res.status === 503) {
     throw new ProductLookupError('Open Food Facts is busy. Try again in a minute.');
   }
@@ -130,12 +131,22 @@ export function fetchProductByBarcode(barcode: string): Promise<Product | null> 
   });
 }
 
-/** Full-text product search (Search-a-licious). Only on an explicit user action; throttled. */
-export async function searchProducts(query: string, limit = 8): Promise<Product[]> {
+/**
+ * Full-text product search (Search-a-licious); throttled. A search that is cancelled while it
+ * waits its turn never reaches Open Food Facts.
+ */
+export async function searchProducts(
+  query: string,
+  limit = 8,
+  signal?: AbortSignal,
+): Promise<Product[]> {
   const q = query.trim();
   if (q.length < 2) return [];
   const url = `${SEARCH}/search?q=${encodeURIComponent(q)}&page_size=${limit}&fields=${FIELDS}`;
-  const body = (await throttledSearch(() => getJson(url))) as { hits?: RawProduct[] };
+  const body = (await throttledSearch(() => {
+    if (signal?.aborted) throw new ProductLookupError('Search cancelled.');
+    return getJson(url, signal);
+  })) as { hits?: RawProduct[] };
   const seen = new Set<string>();
   const products: Product[] = [];
   for (const hit of body.hits ?? []) {

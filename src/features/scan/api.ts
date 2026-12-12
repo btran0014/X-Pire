@@ -21,6 +21,8 @@ export type ScannedItem = {
   emoji: string | null;
   /** Why the AI isn't sure about this line. Older server versions leave it out. */
   doubt?: string | null;
+  /** True for a branded, packaged product; false for loose produce, deli or bakery. Older server versions leave it out. */
+  packaged?: boolean | null;
 };
 
 export type ScanResult = {

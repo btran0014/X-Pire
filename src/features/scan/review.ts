@@ -22,6 +22,10 @@ export type ReviewRow = {
   emoji: string | null;
   /** Why the AI isn't sure about this line; such rows start unticked. */
   doubt: string | null;
+  /** Whether the AI said this is a packaged product (null when the server didn't say). */
+  packaged: boolean | null;
+  /** The photo was found by name, not by barcode, so it might be the wrong product. */
+  photoGuess: boolean;
 };
 
 /** Rows the AI was this unsure about (or flagged with a doubt) start unticked. */
@@ -45,6 +49,8 @@ export function toReviewRows(result: ScanResult): ReviewRow[] {
     imageUrl: null,
     emoji: item.emoji,
     doubt: item.doubt ?? null,
+    packaged: item.packaged ?? null,
+    photoGuess: false,
   }));
 }
 
@@ -104,8 +110,9 @@ export function rowsToItems(
  */
 export function productChanges(
   product: Product,
-): Pick<ReviewRow, 'barcode' | 'imageUrl' | 'brand'> & { name?: string } {
+): Pick<ReviewRow, 'barcode' | 'imageUrl' | 'brand' | 'photoGuess'> & { name?: string } {
   return {
+    photoGuess: false,
     barcode: product.barcode,
     imageUrl: product.imageUrl,
     brand: product.brand,
@@ -113,7 +120,8 @@ export function productChanges(
   };
 }
 
-export const clearedProduct: Pick<ReviewRow, 'barcode' | 'imageUrl' | 'brand'> = {
+export const clearedProduct: Pick<ReviewRow, 'barcode' | 'imageUrl' | 'brand' | 'photoGuess'> = {
+  photoGuess: false,
   barcode: null,
   imageUrl: null,
   brand: null,
