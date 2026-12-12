@@ -1,6 +1,14 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { formatShelfLife, groupItems, shelfLifeDisplayName, suggestExpiry } from '../logic';
+import {
+  formatShelfLife,
+  groupItems,
+  isPastGrace,
+  shelfLifeDisplayName,
+  shelfRows,
+  splitPastGrace,
+  suggestExpiry,
+} from '../logic';
 import type { Item } from '../types';
 
 const TODAY = '2026-11-28';
@@ -96,5 +104,64 @@ describe('shelfLifeDisplayName', () => {
       'Milk (lactose-free)',
     );
     expect(shelfLifeDisplayName({ name: 'Butter', subtitle: null })).toBe('Butter');
+  });
+});
+
+describe('expired grace period', () => {
+  it('keeps an item for one day past its date, then it is past grace', () => {
+    expect(isPastGrace({ expires_on: '2026-11-28' }, TODAY)).toBe(false); // expires today
+    expect(isPastGrace({ expires_on: '2026-11-27' }, TODAY)).toBe(false); // expired yesterday
+    expect(isPastGrace({ expires_on: '2026-11-26' }, TODAY)).toBe(true); // two days ago
+  });
+
+  it('splits items into ones to keep and ones to throw out', () => {
+    const { keep, stale } = splitPastGrace(
+      [
+        item({ name: 'Milk', expires_on: '2026-11-27' }),
+        item({ name: 'Old yogurt', expires_on: '2026-11-20' }),
+        item({ name: 'Peas', expires_on: '2027-03-01' }),
+      ],
+      TODAY,
+    );
+    expect(keep.map((i) => i.name)).toEqual(['Milk', 'Peas']);
+    expect(stale.map((i) => i.name)).toEqual(['Old yogurt']);
+  });
+
+  it('leaves items past grace out of the sections', () => {
+    const sections = groupItems(
+      [
+        item({ name: 'Milk', expires_on: '2026-11-27' }),
+        item({ name: 'Old yogurt', expires_on: '2026-11-20' }),
+      ],
+      { today: TODAY },
+    );
+    expect(sections.flatMap((s) => s.data.map((i) => i.name))).toEqual(['Milk']);
+  });
+});
+
+describe('shelfRows', () => {
+  it('puts a header with a note above expired items only', () => {
+    const rows = shelfRows(
+      groupItems(
+        [
+          item({ name: 'Milk', expires_on: '2026-11-27' }),
+          item({ name: 'Eggs', expires_on: '2026-11-28' }),
+          item({ name: 'Peas', expires_on: '2027-03-01' }),
+        ],
+        { today: TODAY },
+      ),
+    );
+    expect(rows.map((r) => (r.kind === 'header' ? `# ${r.title}` : r.item.name))).toEqual([
+      '# Expired',
+      'Milk',
+      'Eggs',
+      'Peas',
+    ]);
+    expect(rows[0]).toMatchObject({ kind: 'header', note: expect.stringContaining('tomorrow') });
+  });
+
+  it('has no header when nothing has expired', () => {
+    const rows = shelfRows(groupItems([item({ name: 'Peas' })], { today: TODAY }));
+    expect(rows.every((r) => r.kind === 'item')).toBe(true);
   });
 });
