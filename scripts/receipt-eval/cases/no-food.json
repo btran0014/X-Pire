@@ -1,0 +1,7 @@
+{
+  "image": "no-food.jpg",
+  "purchasedOn": "2026-12-13",
+  "isReceipt": true,
+  "items": [],
+  "notFood": ["toothpaste", "shampoo", "batter"]
+}

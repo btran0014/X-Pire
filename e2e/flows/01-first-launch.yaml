@@ -1,0 +1,10 @@
+appId: com.xpire.app
+name: A new guest lands on an empty fridge
+tags: [smoke]
+---
+- runFlow: ../subflows/fresh-start.yaml
+- assertVisible: 'Nothing tracked yet'
+- assertVisible: 'Fridge'
+- assertVisible: 'Scan'
+- assertVisible: 'Settings'
+- takeScreenshot: first-launch

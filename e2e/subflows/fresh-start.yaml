@@ -1,0 +1,8 @@
+# Opens the app as a brand-new guest with an empty fridge.
+appId: com.xpire.app
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'Nothing on the shelf'
+    timeout: 30000

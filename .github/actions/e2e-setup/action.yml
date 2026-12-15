@@ -1,0 +1,56 @@
+name: E2E setup
+description: >
+  Starts a local Supabase (database, auth and REST only) and builds the Android app for
+  end-to-end tests, pointed at that local Supabase. Builds on the runner, so no EAS build
+  minutes are used. Shared by e2e.yml and ai-explore.yml.
+
+outputs:
+  apk:
+    description: Path to the built APK
+    value: android/app/build/outputs/apk/release/app-release.apk
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: npm
+
+    - shell: bash
+      run: npm ci
+
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: 17
+
+    - uses: gradle/actions/setup-gradle@v6
+
+    # Only what the app needs. Edge functions are left out: the flows don't scan receipts,
+    # and nothing here may call Gemini.
+    - name: Start local Supabase
+      shell: bash
+      run: |
+        npx supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,storage-api,postgres-meta,mailpit,edge-runtime
+        npx supabase status -o env | grep -E '^(API_URL|PUBLISHABLE_KEY)=' >> "$GITHUB_ENV"
+
+    # The emulator reaches the runner's localhost at 10.0.2.2. E2E=1 allows plain HTTP to it
+    # and turns off EAS Updates, so the app runs the code in this commit (see app.config.ts).
+    - name: Build the E2E app
+      shell: bash
+      env:
+        E2E: '1'
+        CI: '1'
+      run: |
+        export EXPO_PUBLIC_SUPABASE_URL="http://10.0.2.2:54321"
+        export EXPO_PUBLIC_SUPABASE_KEY="$(echo "$PUBLISHABLE_KEY" | tr -d '"')"
+        npx expo prebuild --platform android --no-install
+        cd android
+        ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+
+    - name: Install Maestro
+      shell: bash
+      run: |
+        curl -fsSL "https://get.maestro.mobile.dev" | bash
+        echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"

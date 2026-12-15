@@ -1,0 +1,17 @@
+appId: com.xpire.app
+name: Delete an item, cancelling once first
+---
+- runFlow: ../subflows/fresh-start.yaml
+- runFlow: ../subflows/add-milk.yaml
+- tapOn: 'Milk,.*'
+- scrollUntilVisible:
+    element: '.*Delete'
+- tapOn: '.*Delete'
+- assertVisible: 'Delete item\?'
+- tapOn: 'Cancel'
+- assertVisible: '.*Used it up.*'
+- tapOn: '.*Delete'
+- tapOn: 'DELETE|Delete'
+- extendedWaitUntil:
+    visible: 'Nothing on the shelf'
+    timeout: 10000

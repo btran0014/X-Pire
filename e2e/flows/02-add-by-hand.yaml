@@ -1,0 +1,18 @@
+appId: com.xpire.app
+name: Add an item by hand with a USDA date
+tags: [smoke]
+---
+- runFlow: ../subflows/fresh-start.yaml
+- tapOn: '.*Add by hand.*'
+- tapOn: '.*Add to fridge.*'
+- assertVisible: 'Enter a name'
+- back
+- runFlow: ../subflows/add-milk.yaml
+- assertVisible: '1 item.*'
+- takeScreenshot: added-milk
+# Still there after a restart: it was saved to the backend, not just kept on screen.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Milk,.*'
+    timeout: 30000

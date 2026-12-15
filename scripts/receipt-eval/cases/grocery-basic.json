@@ -1,0 +1,13 @@
+{
+  "image": "grocery-basic.jpg",
+  "purchasedOn": "2026-12-10",
+  "isReceipt": true,
+  "items": [
+    { "match": ["milk"], "storage": "fridge", "shelfLifeDays": [5, 14] },
+    { "match": ["chicken"], "storage": "fridge", "shelfLifeDays": [1, 4] },
+    { "match": ["banana"], "storage": "pantry", "shelfLifeDays": [2, 9] },
+    { "match": ["egg"], "storage": "fridge", "shelfLifeDays": [14, 60], "quantity": 1 },
+    { "match": ["spinach"], "storage": "fridge", "shelfLifeDays": [3, 10] }
+  ],
+  "notFood": ["paper towel"]
+}

@@ -106,12 +106,49 @@ jobs:
       - name: Database types are up to date
         run: npm run db:types:check
 
+  integration:
+    name: Backend integration tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # Database, auth, REST and edge functions; the rest of the stack isn't needed.
+      # The tests read the local secret key from the environment (it is never committed).
+      - name: Start local Supabase
+        run: |
+          npx supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,storage-api,postgres-meta,mailpit
+          npx supabase status -o env | grep -E '^SECRET_KEY=' | sed -e 's/^SECRET_KEY=/SUPABASE_SECRET_KEY=/' -e 's/"//g' >> "$GITHUB_ENV"
+
+      # The functions get fake settings: Gemini calls go to a fake server the tests start, so
+      # no API key is needed and nothing is paid for.
+      - name: Serve edge functions with test settings
+        run: |
+          npx supabase functions serve --env-file tests/integration/functions.env > functions.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -s -o /dev/null -X OPTIONS http://127.0.0.1:54321/functions/v1/parse-receipt && break
+            sleep 2
+          done
+
+      - name: Integration tests
+        run: npm run test:integration -- --ci
+
+      - name: Edge function logs
+        if: failure()
+        run: cat functions.log
+
   # Every push to main, after the checks above pass: publish an EAS Update (Android app and
   # iPhone Expo Go) at the next version, then tag the commit v<version> with a GitHub release.
   release:
     name: Publish update and tag version
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [app, build, database]
+    needs: [app, build, database, integration]
     runs-on: ubuntu-latest
     permissions:
       contents: write # push the version tag and create the release

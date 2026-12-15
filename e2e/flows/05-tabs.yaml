@@ -1,0 +1,14 @@
+appId: com.xpire.app
+name: Every tab opens
+---
+- runFlow: ../subflows/fresh-start.yaml
+- tapOn: 'Scan'
+- assertVisible: '.*Take photo.*'
+- assertVisible: '.*Choose from photos.*'
+- takeScreenshot: scan-tab
+- tapOn: 'Settings'
+- assertVisible: 'Reminders'
+- assertVisible: 'Guest account'
+- takeScreenshot: settings-tab
+- tapOn: 'Fridge'
+- assertVisible: 'Nothing on the shelf'

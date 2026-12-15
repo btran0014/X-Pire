@@ -1,0 +1,10 @@
+appId: com.xpire.app
+name: Mark an item as used up
+---
+- runFlow: ../subflows/fresh-start.yaml
+- runFlow: ../subflows/add-milk.yaml
+- tapOn: 'Milk,.*'
+- tapOn: '.*Used it up.*'
+- extendedWaitUntil:
+    visible: 'Nothing on the shelf'
+    timeout: 10000

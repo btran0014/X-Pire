@@ -142,7 +142,10 @@ async function callGemini(body: ReturnType<typeof validateRequest>): Promise<str
   const apiKey = Deno.env.get('GEMINI_API_KEY');
   if (!apiKey) throw new RequestError(500, 'not_configured', 'Receipt scanning is not set up yet.');
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+  // GEMINI_API_BASE is only set by the local integration tests, which point it at a fake
+  // Gemini server so no real (paid) calls are made. Production uses Google's endpoint.
+  const base = Deno.env.get('GEMINI_API_BASE') ?? 'https://generativelanguage.googleapis.com';
+  const url = `${base}/v1beta/models/${MODEL}:generateContent`;
   const send = (mode: OutputMode) =>
     fetch(url, {
       method: 'POST',

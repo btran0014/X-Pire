@@ -1,0 +1,19 @@
+# Adds milk by hand, taking the use-by date from the USDA FoodKeeper match.
+appId: com.xpire.app
+---
+- tapOn: '.*Add by hand.*'
+- tapOn: 'Item name'
+- inputText: 'milk'
+- extendedWaitUntil:
+    visible: 'USDA FoodKeeper matches'
+    timeout: 10000
+- tapOn:
+    text: 'Milk.*'
+    below: 'USDA FoodKeeper matches'
+- hideKeyboard
+- scrollUntilVisible:
+    element: '.*Add to fridge.*'
+- tapOn: '.*Add to fridge.*'
+- extendedWaitUntil:
+    visible: 'Milk,.*'
+    timeout: 10000

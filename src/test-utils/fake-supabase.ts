@@ -1,0 +1,289 @@
+/**
+ * In-memory stand-in for the Supabase client, for screen and flow tests.
+ *
+ * It supports only the calls the app makes (see src/features/** /api.ts and the auth provider),
+ * keeps rows per table, and records every call so a test can check what reached the "server".
+ * Use it with:
+ *
+ *   jest.mock('@/lib/supabase', () => require('@/test-utils/fake-supabase').fakeSupabaseModule());
+ *
+ * and `fakeBackend()` inside the test to seed rows, fail calls or read what was written.
+ * Real database rules (RLS, constraints) are covered by supabase/tests and tests/integration.
+ */
+import type { Item, ShelfLife } from '@/features/items/types';
+
+type Row = Record<string, unknown>;
+type Tables = { items: Row[]; shelf_life: Row[]; receipts: Row[] };
+type Result = { data: unknown; error: Error | null };
+type FunctionHandler = (body: unknown) => unknown | Promise<unknown>;
+
+export const FAKE_USER_ID = '00000000-0000-4000-8000-000000000001';
+
+class Backend {
+  tables: Tables = { items: [], shelf_life: [], receipts: [] };
+  /** Every call that reached the fake server, in order: `items.insert`, `rpc.search_shelf_life`… */
+  calls: { name: string; args: unknown }[] = [];
+  functions: Record<string, FunctionHandler> = {};
+  session: { user: { id: string; is_anonymous: boolean }; access_token: string } | null = null;
+  signInError: string | null = null;
+  private failures = new Map<string, { error: Error; times: number }>();
+  private nextId = 1;
+
+  reset() {
+    this.tables = { items: [], shelf_life: [], receipts: [] };
+    this.calls = [];
+    this.functions = {};
+    this.session = null;
+    this.signInError = null;
+    this.failures.clear();
+    this.nextId = 1;
+  }
+
+  /** Makes the next `times` calls with this name (`items.select`, `rpc.search_shelf_life`…) fail. */
+  failNext(name: string, message = 'Network request failed', times = 1) {
+    this.failures.set(name, { error: new Error(message), times });
+  }
+
+  takeFailure(name: string): Error | null {
+    const failure = this.failures.get(name);
+    if (!failure) return null;
+    if (--failure.times <= 0) this.failures.delete(name);
+    return failure.error;
+  }
+
+  newId(): string {
+    const n = String(this.nextId++).padStart(12, '0');
+    return `00000000-0000-4000-8000-${n}`;
+  }
+
+  /** Adds items as if they were already saved, filling the columns the database defaults. */
+  seedItems(items: Partial<Item>[]): Item[] {
+    const rows = items.map((item) => this.itemDefaults(item));
+    this.tables.items.push(...rows);
+    return rows as Item[];
+  }
+
+  seedShelfLife(rows: Partial<ShelfLife>[]) {
+    rows.forEach((row, i) =>
+      this.tables.shelf_life.push({
+        id: i + 1,
+        source_id: i + 1,
+        category: null,
+        subtitle: null,
+        tips: null,
+        keywords: [],
+        min_days: null,
+        max_days: null,
+        storage: 'fridge',
+        ...row,
+      }),
+    );
+  }
+
+  itemDefaults(item: Row): Row {
+    const now = new Date().toISOString();
+    return {
+      id: this.newId(),
+      user_id: FAKE_USER_ID,
+      barcode: null,
+      brand: null,
+      confidence: null,
+      emoji: null,
+      image_url: null,
+      receipt_id: null,
+      quantity: 1,
+      status: 'active',
+      storage: 'fridge',
+      expiry_source: 'manual',
+      created_at: now,
+      updated_at: now,
+      ...item,
+    };
+  }
+}
+
+const backend = new Backend();
+
+/** The fake server shared by the mocked `@/lib/supabase` module. */
+export function fakeBackend(): Backend {
+  return backend;
+}
+
+class Query implements PromiseLike<Result> {
+  private op: 'select' | 'insert' | 'update' | 'delete' = 'select';
+  private payload: Row | Row[] | null = null;
+  private filters: [string, unknown][] = [];
+  private sort: { column: string; ascending: boolean } | null = null;
+  private returning = false;
+  private mode: 'many' | 'single' | 'maybeSingle' = 'many';
+
+  constructor(private table: keyof Tables) {}
+
+  select() {
+    if (this.op === 'select') return this;
+    this.returning = true;
+    return this;
+  }
+  insert(rows: Row | Row[]) {
+    this.op = 'insert';
+    this.payload = rows;
+    return this;
+  }
+  update(changes: Row) {
+    this.op = 'update';
+    this.payload = changes;
+    return this;
+  }
+  delete() {
+    this.op = 'delete';
+    return this;
+  }
+  eq(column: string, value: unknown) {
+    this.filters.push([column, value]);
+    return this;
+  }
+  order(column: string, options?: { ascending?: boolean }) {
+    this.sort = { column, ascending: options?.ascending ?? true };
+    return this;
+  }
+  single() {
+    this.mode = 'single';
+    return this;
+  }
+  maybeSingle() {
+    this.mode = 'maybeSingle';
+    return this;
+  }
+
+  then<A = Result, B = never>(
+    onFulfilled?: ((value: Result) => A | PromiseLike<A>) | null,
+    onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null,
+  ): PromiseLike<A | B> {
+    return Promise.resolve()
+      .then(() => this.run())
+      .then(onFulfilled, onRejected);
+  }
+
+  private matches = (row: Row) => this.filters.every(([col, val]) => row[col] === val);
+
+  private run(): Result {
+    const name = `${this.table}.${this.op}`;
+    backend.calls.push({ name, args: { payload: this.payload, filters: this.filters } });
+    const failure = backend.takeFailure(name);
+    if (failure) return { data: null, error: failure };
+
+    const rows = backend.tables[this.table];
+    let out: Row[] = [];
+    if (this.op === 'select') {
+      out = rows.filter(this.matches);
+      if (this.sort) {
+        const { column, ascending } = this.sort;
+        out = [...out].sort(
+          (a, b) => String(a[column]).localeCompare(String(b[column])) * (ascending ? 1 : -1),
+        );
+      }
+    } else if (this.op === 'insert') {
+      const list = Array.isArray(this.payload) ? this.payload : [this.payload ?? {}];
+      out = list.map((row) =>
+        this.table === 'items' ? backend.itemDefaults(row) : { id: backend.newId(), ...row },
+      );
+      rows.push(...out);
+    } else if (this.op === 'update') {
+      out = rows.filter(this.matches);
+      out.forEach((row) =>
+        Object.assign(row, this.payload, { updated_at: new Date().toISOString() }),
+      );
+    } else {
+      out = rows.filter(this.matches);
+      backend.tables[this.table] = rows.filter((row) => !this.matches(row));
+    }
+
+    if (this.op !== 'select' && !this.returning) return { data: null, error: null };
+    const copies = out.map((row) => ({ ...row }));
+    if (this.mode === 'many') return { data: copies, error: null };
+    if (this.mode === 'single' && copies.length !== 1) {
+      return { data: null, error: new Error(`Expected one row, got ${copies.length}`) };
+    }
+    return { data: copies[0] ?? null, error: null };
+  }
+}
+
+type AuthListener = (event: string, session: Backend['session']) => void;
+const listeners = new Set<AuthListener>();
+
+function emit(event: string) {
+  listeners.forEach((listener) => listener(event, backend.session));
+}
+
+function searchShelfLife(args: { query: string; storage_filter?: string; max_results?: number }) {
+  const words = args.query.toLowerCase().split(/\s+/).filter(Boolean);
+  return backend.tables.shelf_life
+    .filter((row) => !args.storage_filter || row.storage === args.storage_filter)
+    .filter((row) => {
+      const text = [row.name, ...((row.keywords as string[]) ?? [])].join(' ').toLowerCase();
+      return words.some((w) => text.includes(w));
+    })
+    .slice(0, args.max_results ?? 8);
+}
+
+export const supabase = {
+  from: (table: keyof Tables) => new Query(table),
+  rpc: async (fn: string, args: Record<string, unknown>) => {
+    const name = `rpc.${fn}`;
+    backend.calls.push({ name, args });
+    const failure = backend.takeFailure(name);
+    if (failure) return { data: null, error: failure };
+    if (fn === 'search_shelf_life') {
+      return { data: searchShelfLife(args as never), error: null };
+    }
+    return { data: null, error: new Error(`fake-supabase: no rpc ${fn}`) };
+  },
+  functions: {
+    invoke: async (fn: string, options?: { body?: unknown }) => {
+      const name = `functions.${fn}`;
+      backend.calls.push({ name, args: options?.body });
+      const failure = backend.takeFailure(name);
+      if (failure) return { data: null, error: failure };
+      const handler = backend.functions[fn];
+      if (!handler) return { data: null, error: new Error(`fake-supabase: no function ${fn}`) };
+      return { data: await handler(options?.body), error: null };
+    },
+  },
+  auth: {
+    getSession: async () => ({ data: { session: backend.session }, error: null }),
+    signInAnonymously: async () => {
+      backend.calls.push({ name: 'auth.signInAnonymously', args: null });
+      if (backend.signInError) {
+        return { data: { session: null }, error: new Error(backend.signInError) };
+      }
+      backend.session = {
+        user: { id: FAKE_USER_ID, is_anonymous: true },
+        access_token: 'fake-token',
+      };
+      setTimeout(() => emit('SIGNED_IN'), 0);
+      return { data: { session: backend.session }, error: null };
+    },
+    signOut: async () => {
+      backend.session = null;
+      setTimeout(() => emit('SIGNED_OUT'), 0);
+      return { error: null };
+    },
+    onAuthStateChange: (listener: AuthListener) => {
+      listeners.add(listener);
+      return { data: { subscription: { unsubscribe: () => listeners.delete(listener) } } };
+    },
+    startAutoRefresh: () => undefined,
+    stopAutoRefresh: () => undefined,
+  },
+};
+
+/** Module shape of `@/lib/supabase`, for jest.mock. */
+export function fakeSupabaseModule() {
+  return { supabase, supabaseConfigError: null };
+}
+
+/** Clears rows, failures, calls and the session between tests. */
+export function resetFakeBackend() {
+  backend.reset();
+  listeners.clear();
+}
