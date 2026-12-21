@@ -61,6 +61,14 @@ describe('toReviewRows', () => {
     ]);
   });
 
+  it('keeps whether the AI said a line is packaged (null from older servers)', () => {
+    expect(rows.map((r) => [r.packaged, r.photoGuess])).toEqual([
+      [null, false],
+      [null, false],
+      [null, false],
+    ]);
+  });
+
   it('starts a row with a doubt unticked and keeps the reason', () => {
     const [row] = toReviewRows({
       receiptId: RECEIPT,
@@ -163,6 +171,7 @@ describe('productChanges', () => {
       name: 'Chobani Greek Yogurt Nonfat Plain',
       brand: 'Chobani',
       imageUrl: 'https://images.openfoodfacts.org/x.jpg',
+      photoGuess: false,
     });
   });
 

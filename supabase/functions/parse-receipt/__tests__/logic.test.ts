@@ -88,6 +88,7 @@ describe('parseModelOutput', () => {
             shelf_life_days: 7,
             confidence: 0.9,
             brand: 'Great Value',
+            packaged: true,
             size: ' 1  gal ',
             upc: '04900002891',
             emoji: '🥛',
@@ -120,6 +121,7 @@ describe('parseModelOutput', () => {
           barcode: '0049000028911',
           emoji: '🥛',
           doubt: null,
+          packaged: true,
         },
         {
           name: 'Peas',
@@ -132,6 +134,7 @@ describe('parseModelOutput', () => {
           barcode: null,
           emoji: null,
           doubt: null,
+          packaged: null,
         },
         {
           name: 'Bread',
@@ -144,9 +147,21 @@ describe('parseModelOutput', () => {
           barcode: null,
           emoji: null,
           doubt: null,
+          packaged: null,
         },
       ],
     });
+  });
+
+  it('keeps whether a line is a packaged product', () => {
+    const text = JSON.stringify({
+      items: [
+        { name: 'Pepsi cola', packaged: true, quantity: 1, storage: 'pantry', confidence: 0.9 },
+        { name: 'Bananas', packaged: false, quantity: 1, storage: 'pantry', confidence: 0.9 },
+        { name: 'Bread', packaged: 'yes', quantity: 1, storage: 'pantry', confidence: 0.9 },
+      ],
+    });
+    expect(parseModelOutput(text).items.map((i) => i.packaged)).toEqual([true, false, null]);
   });
 
   it('drops lines the model marks as not food', () => {
@@ -244,6 +259,7 @@ describe('toSuggestion', () => {
     barcode: null,
     emoji: '🍗',
     doubt: null,
+    packaged: false,
     ...over,
   });
   const usda = {

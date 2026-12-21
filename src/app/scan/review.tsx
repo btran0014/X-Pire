@@ -35,13 +35,17 @@ import {
   toReviewRows,
   type ReviewRow,
 } from '@/features/scan/review';
+import { useAutoPhotos } from '@/features/scan/use-auto-photos';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function ReviewScreen() {
   const { receiptId } = useLocalSearchParams<{ receiptId: string }>();
   const queryClient = useQueryClient();
   const [result] = useState(() => queryClient.getQueryData<ScanResult>(scanKey(receiptId)));
-  const [rows, setRows] = useState<ReviewRow[]>(() => (result ? toReviewRows(result) : []));
+  const [initialRows] = useState<ReviewRow[]>(() => (result ? toReviewRows(result) : []));
+  const [rows, setRows] = useState<ReviewRow[]>(initialRows);
+  // Packaged items without a printed barcode get a photo looked up by name.
+  const findingPhotos = useAutoPhotos(initialRows, setRows);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const add = useAddItems();
   const theme = useTheme();
@@ -95,6 +99,14 @@ export default function ReviewScreen() {
               <ThemedText themeColor="textSecondary">
                 Check each tag. Untick anything that isn&apos;t food you keep.
               </ThemedText>
+              {findingPhotos ? (
+                <ThemedText
+                  type="small"
+                  themeColor="textSecondary"
+                  accessibilityLiveRegion="polite">
+                  Finding product photos…
+                </ThemedText>
+              ) : null}
             </View>
           }
           renderItem={({ item: row }) => (
@@ -304,6 +316,12 @@ function ReviewCard({
               />
             ) : null}
           </View>
+
+          {row.photoGuess ? (
+            <ThemedText type="small" themeColor="textSecondary">
+              Photo found by name. If it&apos;s the wrong product, tap Use generic.
+            </ThemedText>
+          ) : null}
 
           {error ? (
             <ThemedText type="smallBold" themeColor="danger">
