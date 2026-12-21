@@ -19,6 +19,8 @@ export type ScannedItem = {
   size: string | null;
   barcode: string | null;
   emoji: string | null;
+  /** Why the AI isn't sure about this line. Older server versions leave it out. */
+  doubt?: string | null;
 };
 
 export type ScanResult = {

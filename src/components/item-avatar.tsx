@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Radius } from '@/constants/theme';
-import { DEFAULT_EMOJI, emojiFor } from '@/features/products/emoji';
+import { pickEmoji } from '@/features/products/emoji';
 import { OFF_IMAGE_PREFIX } from '@/features/products/openfoodfacts';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -22,7 +22,7 @@ export function ItemAvatar({ name, imageUrl, emoji, size = 52, style }: ItemAvat
   const theme = useTheme();
   const [failed, setFailed] = useState(false);
   const showImage = !!imageUrl && imageUrl.startsWith(OFF_IMAGE_PREFIX) && !failed;
-  const glyph = emoji || emojiFor(name) || DEFAULT_EMOJI;
+  const glyph = pickEmoji(name, emoji);
   const box = { width: size, height: size, borderRadius: Radius.tag };
 
   return (

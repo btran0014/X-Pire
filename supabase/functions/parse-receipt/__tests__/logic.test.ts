@@ -7,6 +7,8 @@ import {
   MAX_IMAGE_BASE64_CHARS,
   parseModelOutput,
   RequestError,
+  RESPONSE_SCHEMA,
+  stripHedge,
   toSuggestion,
   validateRequest,
   type ParsedLine,
@@ -51,12 +53,17 @@ describe('addDays', () => {
 
 describe('geminiRequestBody / geminiText', () => {
   it('sends the image before the prompt and toggles JSON mode', () => {
-    const withJson = geminiRequestBody(valid as never, true);
+    const withJson = geminiRequestBody(valid as never, 'json');
     expect(withJson.contents[0]?.parts[0]).toEqual({
       inline_data: { mime_type: 'image/jpeg', data: 'aGVsbG8=' },
     });
     expect(withJson).toHaveProperty('generationConfig.responseMimeType', 'application/json');
-    expect(geminiRequestBody(valid as never, false)).not.toHaveProperty('generationConfig');
+    expect(withJson).not.toHaveProperty('generationConfig.responseJsonSchema');
+    expect(geminiRequestBody(valid as never, 'text')).not.toHaveProperty('generationConfig');
+    expect(geminiRequestBody(valid as never, 'schema')).toHaveProperty(
+      'generationConfig.responseJsonSchema',
+      RESPONSE_SCHEMA,
+    );
   });
 
   it('reads candidate text', () => {
@@ -112,6 +119,7 @@ describe('parseModelOutput', () => {
           size: '1 gal',
           barcode: '0049000028911',
           emoji: '🥛',
+          doubt: null,
         },
         {
           name: 'Peas',
@@ -123,6 +131,7 @@ describe('parseModelOutput', () => {
           size: null,
           barcode: null,
           emoji: null,
+          doubt: null,
         },
         {
           name: 'Bread',
@@ -134,8 +143,64 @@ describe('parseModelOutput', () => {
           size: null,
           barcode: null,
           emoji: null,
+          doubt: null,
         },
       ],
+    });
+  });
+
+  it('drops lines the model marks as not food', () => {
+    const text = JSON.stringify({
+      is_receipt: true,
+      items: [
+        { name: 'Milk', is_food: true, quantity: 1, storage: 'fridge', confidence: 0.9 },
+        { name: 'Dish soap', is_food: false, quantity: 1, storage: 'pantry', confidence: 0.9 },
+      ],
+    });
+    expect(parseModelOutput(text).items.map((i) => i.name)).toEqual(['Milk']);
+  });
+
+  it('keeps a doubt, caps confidence and drops a non-food emoji', () => {
+    const text = JSON.stringify({
+      items: [
+        {
+          name: 'Batiste',
+          is_food: true,
+          doubt: 'Brand also makes dry shampoo',
+          quantity: 1,
+          storage: 'pantry',
+          shelf_life_days: 365,
+          confidence: 0.8,
+          emoji: '🗿',
+        },
+      ],
+    });
+    expect(parseModelOutput(text).items[0]).toMatchObject({
+      name: 'Batiste',
+      doubt: 'Brand also makes dry shampoo',
+      confidence: 0.2,
+      emoji: null,
+    });
+  });
+
+  it('takes the model thinking aloud out of a name (issue #25)', () => {
+    const text = JSON.stringify({
+      items: [
+        {
+          name: 'Batiste (Dry Shampoo / Food Item unclear, likely non-food but matching text)',
+          quantity: 1,
+          storage: 'pantry',
+          shelf_life_days: 365,
+          confidence: 0.7,
+          emoji: '🧴',
+        },
+      ],
+    });
+    expect(parseModelOutput(text).items[0]).toMatchObject({
+      name: 'Batiste',
+      doubt: 'Check the name and whether this is food.',
+      confidence: 0.2,
+      emoji: null,
     });
   });
 
@@ -153,6 +218,20 @@ describe('parseModelOutput', () => {
   });
 });
 
+describe('stripHedge', () => {
+  it.each([
+    ['Milk (2%)', 'Milk (2%)', false],
+    ['Coca-Cola Classic', 'Coca-Cola Classic', false],
+    ['Coriander/Cilantro', 'Coriander/Cilantro', false],
+    ['Batiste - unclear, likely non-food', 'Batiste', true],
+    ['Organic item [maybe hummus]', 'Organic item', true],
+    ['Hummus?', 'Hummus', true],
+    ['Possibly hummus', 'Possibly hummus', true],
+  ])('%s', (raw, name, hedged) => {
+    expect(stripHedge(raw)).toEqual({ name, hedged });
+  });
+});
+
 describe('toSuggestion', () => {
   const line = (over: Partial<ParsedLine>): ParsedLine => ({
     name: 'Chicken breast',
@@ -164,6 +243,7 @@ describe('toSuggestion', () => {
     size: null,
     barcode: null,
     emoji: '🍗',
+    doubt: null,
     ...over,
   });
   const usda = {

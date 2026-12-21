@@ -8,6 +8,7 @@ import {
   geminiText,
   needsFallback,
   parseModelOutput,
+  type OutputMode,
   RequestError,
   toSuggestion,
   validateRequest,
@@ -142,23 +143,26 @@ async function callGemini(body: ReturnType<typeof validateRequest>): Promise<str
   if (!apiKey) throw new RequestError(500, 'not_configured', 'Receipt scanning is not set up yet.');
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
-  const send = (jsonMode: boolean) =>
+  const send = (mode: OutputMode) =>
     fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify(geminiRequestBody(body, jsonMode)),
+      body: JSON.stringify(geminiRequestBody(body, mode)),
       signal: AbortSignal.timeout(45_000),
     });
 
-  let jsonMode = true;
-  let res = await send(jsonMode);
-  // If JSON mode isn't accepted by this endpoint/model, retry once without it; the prompt
-  // still asks for JSON and the reply is validated either way.
-  if (res.status === 400) {
+  // Ask with the response schema first. If this endpoint/model rejects it, step down to plain
+  // JSON mode, then to no JSON mode; the prompt still asks for JSON and the reply is validated
+  // either way.
+  const modes: OutputMode[] = ['schema', 'json', 'text'];
+  let mode = modes[0]!;
+  let res = await send(mode);
+  for (const next of modes.slice(1)) {
+    if (res.status !== 400) break;
     const detail = await res.text();
-    console.warn('Gemini 400 with JSON mode, retrying without:', detail.slice(0, 500));
-    jsonMode = false;
-    res = await send(jsonMode);
+    console.warn(`Gemini 400 in ${mode} mode, retrying in ${next} mode:`, detail.slice(0, 500));
+    mode = next;
+    res = await send(mode);
   }
   // Temporary overload ("model is experiencing high demand", 503) or server errors:
   // retry twice with a short backoff before giving up.
@@ -167,7 +171,7 @@ async function callGemini(body: ReturnType<typeof validateRequest>): Promise<str
     console.warn('Gemini', res.status, 'retrying in', delayMs, 'ms');
     await res.body?.cancel();
     await new Promise((resolve) => setTimeout(resolve, delayMs));
-    res = await send(jsonMode);
+    res = await send(mode);
   }
   if (res.status === 429 || res.status === 503) {
     throw new RequestError(429, 'ai_busy', 'The AI service is busy. Try again in a minute.');

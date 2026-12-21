@@ -201,7 +201,8 @@ function ReviewCard({
         <ItemAvatar name={row.name} imageUrl={row.imageUrl} emoji={row.emoji} size={48} />
         <TextInput
           value={row.name}
-          onChangeText={(name) => onChange({ name })}
+          // A renamed row drops the AI's emoji, so the picture follows the new name.
+          onChangeText={(name) => onChange({ name, emoji: null })}
           editable={row.include}
           maxLength={100}
           multiline
@@ -220,6 +221,12 @@ function ReviewCard({
           </ThemedText>
         )}
       </View>
+
+      {row.doubt ? (
+        <ThemedText type="small" themeColor="textSecondary" style={styles.doubt}>
+          {`AI isn't sure: ${row.doubt}`}
+        </ThemedText>
+      ) : null}
 
       {row.include ? (
         <View style={[styles.cardBody, { borderTopColor: theme.line }]}>
@@ -369,6 +376,10 @@ const styles = StyleSheet.create({
   skipped: {
     width: 72,
     textAlign: 'center',
+  },
+  doubt: {
+    paddingHorizontal: Spacing.three,
+    paddingBottom: Spacing.two,
   },
   cardBody: {
     gap: Spacing.three,
