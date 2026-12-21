@@ -9,7 +9,12 @@ name: Delete an item, cancelling once first
 - tapOn: '.*Delete'
 - assertVisible: 'Delete item\?'
 - tapOn: 'Cancel'
-- assertVisible: '.*Used it up.*'
+# Still on the item: cancelling deleted nothing.
+- scrollUntilVisible:
+    element: '.*Used it up.*'
+    direction: UP
+- scrollUntilVisible:
+    element: '.*Delete'
 - tapOn: '.*Delete'
 - tapOn: 'DELETE|Delete'
 - extendedWaitUntil:

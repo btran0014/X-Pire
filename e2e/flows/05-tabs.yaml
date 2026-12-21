@@ -7,8 +7,10 @@ name: Every tab opens
 - assertVisible: '.*Choose from photos.*'
 - takeScreenshot: scan-tab
 - tapOn: 'Settings'
-- assertVisible: 'Reminders'
 - assertVisible: 'Guest account'
+# Reminders is the second card, below the fold.
+- scrollUntilVisible:
+    element: 'Reminders'
 - takeScreenshot: settings-tab
 - tapOn: 'Fridge'
 - assertVisible: 'Nothing on the shelf'

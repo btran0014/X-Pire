@@ -4,8 +4,12 @@ tags: [smoke]
 ---
 - runFlow: ../subflows/fresh-start.yaml
 - tapOn: '.*Add by hand.*'
+- scrollUntilVisible:
+    element: '.*Add to fridge.*'
 - tapOn: '.*Add to fridge.*'
-- assertVisible: 'Enter a name'
+- scrollUntilVisible:
+    element: 'Enter a name'
+    direction: UP
 - back
 - runFlow: ../subflows/add-milk.yaml
 - assertVisible: '1 item.*'

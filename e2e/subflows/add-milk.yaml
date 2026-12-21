@@ -4,13 +4,15 @@ appId: com.xpire.app
 - tapOn: '.*Add by hand.*'
 - tapOn: 'Item name'
 - inputText: 'milk'
-- extendedWaitUntil:
-    visible: 'USDA FoodKeeper matches'
-    timeout: 10000
+# The matches appear under the name field, which the keyboard covers.
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'USDA FoodKeeper matches'
+    centerElement: true
+    timeout: 15000
 - tapOn:
     text: 'Milk.*'
     below: 'USDA FoodKeeper matches'
-- hideKeyboard
 - scrollUntilVisible:
     element: '.*Add to fridge.*'
 - tapOn: '.*Add to fridge.*'

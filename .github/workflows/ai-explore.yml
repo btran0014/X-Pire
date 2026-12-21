@@ -71,6 +71,7 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
+          profile: pixel_6 # a real phone's screen size; the default is a tiny 320x640
           disable-animations: true
           script: ./e2e/ai/run-explorer.sh
 
