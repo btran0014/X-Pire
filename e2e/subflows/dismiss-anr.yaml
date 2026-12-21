@@ -4,6 +4,6 @@ appId: com.xpire.app
 ---
 - runFlow:
     when:
-      visible: ".*isn.t responding.*"
+      visible: '.*isn.t responding.*'
     commands:
       - tapOn: 'Wait'
