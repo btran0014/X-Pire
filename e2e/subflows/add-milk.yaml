@@ -17,5 +17,5 @@ appId: com.xpire.app
     element: '.*Add to fridge.*'
 - tapOn: '.*Add to fridge.*'
 - extendedWaitUntil:
-    visible: 'Milk,.*'
+    visible: 'Milk.*,.*'
     timeout: 10000

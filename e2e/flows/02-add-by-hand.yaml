@@ -18,5 +18,5 @@ tags: [smoke]
 - stopApp
 - launchApp
 - extendedWaitUntil:
-    visible: 'Milk,.*'
+    visible: 'Milk.*,.*'
     timeout: 30000

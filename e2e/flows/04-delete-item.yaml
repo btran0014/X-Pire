@@ -3,7 +3,7 @@ name: Delete an item, cancelling once first
 ---
 - runFlow: ../subflows/fresh-start.yaml
 - runFlow: ../subflows/add-milk.yaml
-- tapOn: 'Milk,.*'
+- tapOn: 'Milk.*,.*'
 - scrollUntilVisible:
     element: '.*Delete'
 - tapOn: '.*Delete'
