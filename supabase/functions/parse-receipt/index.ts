@@ -4,6 +4,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import {
+  bestShelfLife,
   geminiRequestBody,
   geminiText,
   needsFallback,
@@ -115,8 +116,7 @@ Deno.serve(async (req) => {
           storage_filter: line.storage,
           max_results: 3,
         });
-        const rows = (data ?? []) as ShelfLifeRow[];
-        return rows.find((r) => r.min_days !== null) ?? rows[0] ?? null;
+        return bestShelfLife((data ?? []) as ShelfLifeRow[]);
       }),
     );
     const items = parsed.items.map((line, i) => toSuggestion(line, body.purchasedOn, matches[i]));

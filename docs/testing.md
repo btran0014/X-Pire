@@ -152,12 +152,7 @@ phone photos of receipts, each with a `cases/<name>.json`, for an eval that refl
 
 ## Known gaps found while setting this up
 
-- **USDA fallback misses multi-word names.** `search_shelf_life` matches the whole name, so a
-  receipt line the model calls "Baby spinach" finds nothing, though "spinach" is a FoodKeeper
-  keyword. The prompt asks for names like "2% milk, 1 gallon", so most receipt lines with no AI
-  shelf life get no USDA date. Pinned by an `it.failing` integration test and a database test;
-  flip both when it's fixed.
-- Screens with little coverage so far: product search and barcode (`src/app/product`) and the
-  email account card. Good candidates for the AI explorer's focus.
+- Screens with little coverage so far: product search and barcode (`src/app/product`), and saving
+  a guest account to an email. Good candidates for the AI explorer's focus.
 - No E2E flow scans a receipt: picking a photo goes through Android's system picker, which is
   slow and brittle to automate. The integration tests cover the scan path instead.

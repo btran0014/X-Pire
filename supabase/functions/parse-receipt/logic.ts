@@ -58,6 +58,16 @@ export type ShelfLifeRow = {
   tips: string | null;
 };
 
+/**
+ * The FoodKeeper row to use from a search (best match first). A row with a date is preferred,
+ * but only for the same food: bananas have no date, and must not borrow one from muffins.
+ */
+export function bestShelfLife(rows: readonly ShelfLifeRow[]): ShelfLifeRow | null {
+  const top = rows[0];
+  if (!top) return null;
+  return rows.find((r) => r.name === top.name && r.min_days !== null) ?? top;
+}
+
 export class RequestError extends Error {
   constructor(
     public status: number,
