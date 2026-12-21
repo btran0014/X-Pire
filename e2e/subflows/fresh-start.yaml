@@ -1,8 +1,10 @@
 # Opens the app as a brand-new guest with an empty fridge.
 appId: com.xpire.app
 ---
+- runFlow: dismiss-anr.yaml
 - launchApp:
     clearState: true
+- runFlow: dismiss-anr.yaml
 - extendedWaitUntil:
     visible: 'Nothing on the shelf'
     timeout: 30000

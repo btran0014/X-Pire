@@ -1,0 +1,9 @@
+# GitHub's emulators sometimes show "Pixel Launcher isn't responding" (an Android system
+# dialog, not the app). It covers the screen, so tap Wait whenever it shows up.
+appId: com.xpire.app
+---
+- runFlow:
+    when:
+      visible: ".*isn.t responding.*"
+    commands:
+      - tapOn: 'Wait'
