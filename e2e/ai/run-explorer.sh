@@ -4,6 +4,7 @@
 # to see which pass and which reproduce a problem. Never fails the job: it's advisory.
 set -uo pipefail
 
+./e2e/prepare-emulator.sh
 adb install -r "$APK"
 mkdir -p e2e/ai-findings/flows
 

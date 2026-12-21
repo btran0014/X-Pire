@@ -45,6 +45,7 @@ jobs:
           profile: pixel_6 # a real phone's screen size; the default is a tiny 320x640
           disable-animations: true
           script: |
+            ./e2e/prepare-emulator.sh
             adb install -r ${{ steps.setup.outputs.apk }}
             maestro test e2e --format junit --output e2e-report.xml --test-output-dir e2e-results
 
