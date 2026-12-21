@@ -1,0 +1,86 @@
+/**
+ * Fridge tab, rendered as the whole app (router, auth gate, data hooks) on a fake backend.
+ */
+import { describe, expect, jest } from '@jest/globals';
+
+import { item } from '@/test-utils/fixtures';
+import {
+  appTest,
+  fakeBackend,
+  fireEvent,
+  renderApp,
+  screen,
+  waitFor,
+} from '@/test-utils/render-app';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories can't use import
+jest.mock('@/lib/supabase', () => require('@/test-utils/fake-supabase').fakeSupabaseModule());
+
+describe('Fridge', () => {
+  appTest('signs in a new guest and shows the empty shelf', async () => {
+    await renderApp();
+
+    expect(await screen.findByText('Nothing on the shelf')).toBeOnTheScreen();
+    expect(screen.getByText('Nothing tracked yet')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /Add by hand/ })).toBeOnTheScreen();
+    expect(fakeBackend().calls.map((c) => c.name)).toEqual(
+      expect.arrayContaining(['auth.signInAnonymously', 'items.select']),
+    );
+  });
+
+  appTest('lists items soonest first and counts what needs attention this week', async () => {
+    fakeBackend().seedItems([
+      item('Yogurt', 20),
+      item('Spinach', 2),
+      item('Frozen peas', 90, { storage: 'freezer' }),
+      item('Chicken thighs', -1),
+    ]);
+    await renderApp();
+
+    expect(await screen.findByText('4 items · 2 need you this week')).toBeOnTheScreen();
+    const names = screen
+      .getAllByRole('button', { name: /Opens the item|,/ })
+      .map((row) => row.props.accessibilityLabel as string)
+      .filter((label) => /Yogurt|Spinach|peas|Chicken/.test(label))
+      .map((label) => label.split(',')[0]);
+    expect(names).toEqual(['Chicken thighs', 'Spinach', 'Yogurt', 'Frozen peas']);
+  });
+
+  appTest('filters by storage aisle', async () => {
+    fakeBackend().seedItems([item('Milk', 5), item('Ice cream', 60, { storage: 'freezer' })]);
+    await renderApp();
+    await screen.findByText('Milk');
+
+    await fireEvent.press(screen.getByRole('tab', { name: /Freezer/ }));
+
+    await waitFor(() => expect(screen.queryByText('Milk')).not.toBeOnTheScreen());
+    expect(screen.getByText('Ice cream')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('tab', { name: /Pantry/ }));
+    expect(await screen.findByText('Nothing in the pantry.')).toBeOnTheScreen();
+  });
+
+  appTest('shows a load error and recovers when Try again works', async () => {
+    fakeBackend().seedItems([item('Milk', 5)]);
+    // The app retries a failed load once, so fail both attempts.
+    fakeBackend().failNext('items.select', 'Network request failed', 2);
+    await renderApp();
+
+    const retry = await screen.findByRole('button', { name: /Try again/ }, { timeout: 5000 });
+    await fireEvent.press(retry);
+
+    expect(await screen.findByText('Milk', {}, { timeout: 5000 })).toBeOnTheScreen();
+  });
+
+  appTest('shows why sign-in failed and offers to try again', async () => {
+    fakeBackend().signInError = 'Anonymous sign-ins are disabled';
+    await renderApp();
+
+    expect(await screen.findByText('Something went wrong')).toBeOnTheScreen();
+    expect(screen.getByText(/Anonymous sign-ins are turned off in Supabase/)).toBeOnTheScreen();
+
+    fakeBackend().signInError = null;
+    await fireEvent.press(screen.getByRole('button', { name: /Try again/ }));
+    expect(await screen.findByText('Nothing on the shelf')).toBeOnTheScreen();
+  });
+});

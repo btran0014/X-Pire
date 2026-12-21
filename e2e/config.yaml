@@ -1,0 +1,6 @@
+# Maestro workspace config: runs every flow in e2e/flows, in name order.
+# Run locally: maestro test e2e   (needs an Android emulator with the E2E build installed; see docs/testing.md)
+flows:
+  - flows/*
+executionOrder:
+  continueOnFailure: true

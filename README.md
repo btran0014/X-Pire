@@ -77,7 +77,9 @@ through the repo), and pushes leave them untouched.
 
 ```bash
 npm run check            # typecheck, Deno check + lint of edge functions, lint, format, tests
-npm test                 # unit tests
+npm test                 # unit and screen tests
+npm run test:integration # app data code against a local Supabase (see docs/testing.md)
+npm run e2e              # Maestro flows on an Android emulator
 npm run db:push          # apply new migrations to the linked project
 npm run db:types         # regenerate src/types/database.ts after schema changes
 npm run functions:deploy # deploy parse-receipt and delete-account
@@ -85,8 +87,10 @@ npm run functions:deploy # deploy parse-receipt and delete-account
 
 CI (GitHub Actions) runs on every push and pull request:
 
-- **CI:** `npm run check` steps; Expo bundle for Android, iOS and web plus `expo-doctor`; database migrations
+- **CI:** `npm run check` steps; backend integration tests; Expo bundle for Android, iOS and web plus `expo-doctor`; database migrations
   with pgTAP security tests (`supabase/tests`) and a check that `src/types/database.ts` matches the migrations.
+- **E2E:** the Android app on an emulator, driven by the Maestro flows in `e2e/`. An AI exploratory test runs
+  weekly. How each test layer works: [docs/testing.md](docs/testing.md).
 - **Security:** gitleaks secret scan (also weekly) and CodeQL code scanning.
 - **Dependabot** keeps GitHub Actions versions current (npm packages follow the Expo SDK: `npx expo install --fix`).
 
@@ -101,7 +105,9 @@ src/features/reminders/  notification planning and scheduling
 src/features/account/    email account, export, delete
 supabase/migrations/     database schema, security rules, FoodKeeper data
 supabase/functions/      parse-receipt, delete-account
-scripts/                 FoodKeeper → migration converter
+scripts/                 FoodKeeper → migration converter, receipt eval
+tests/integration/       app data code against a local Supabase
+e2e/                     Maestro end-to-end flows and the AI tester's brief
 ```
 
 ## Data sources and privacy

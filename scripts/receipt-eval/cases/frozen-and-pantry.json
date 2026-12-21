@@ -1,0 +1,13 @@
+{
+  "image": "frozen-and-pantry.jpg",
+  "purchasedOn": "2026-12-12",
+  "isReceipt": true,
+  "items": [
+    { "match": ["pea"], "storage": "freezer", "shelfLifeDays": [90, 400] },
+    { "match": ["ice cream"], "storage": "freezer", "shelfLifeDays": [30, 240] },
+    { "match": ["penne|pasta"], "storage": "pantry", "shelfLifeDays": [180, 1100] },
+    { "match": ["tomato"], "storage": "pantry", "shelfLifeDays": [180, 1100] },
+    { "match": ["cheddar"], "storage": "fridge", "shelfLifeDays": [21, 180] },
+    { "match": ["beef"], "storage": "fridge", "shelfLifeDays": [1, 3] }
+  ]
+}

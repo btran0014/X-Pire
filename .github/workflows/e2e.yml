@@ -1,0 +1,60 @@
+name: E2E
+
+# End-to-end tests: the real Android app on an emulator, driven by the Maestro flows in e2e/,
+# against a local Supabase on the runner. Deterministic (no AI, no paid services), so it can
+# be a required check once it has run green for a while.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Maestro flows on Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@v7
+
+      # Hardware acceleration for the emulator on GitHub's Linux runners.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - id: setup
+        uses: ./.github/actions/e2e-setup
+
+      - name: Run the flows
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6 # a real phone's screen size; the default is a tiny 320x640
+          disable-animations: true
+          script: |
+            ./e2e/prepare-emulator.sh
+            adb install -r ${{ steps.setup.outputs.apk }}
+            maestro test e2e --format junit --output e2e-report.xml --test-output-dir e2e-results
+
+      - name: Upload screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: |
+            e2e-report.xml
+            e2e-results/
+          if-no-files-found: ignore
