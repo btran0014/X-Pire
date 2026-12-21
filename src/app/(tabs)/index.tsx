@@ -6,7 +6,7 @@ import Animated, {
   FadeOut,
   LayoutAnimationConfig,
   LinearTransition,
-  ReduceMotion,
+  useReducedMotion,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -26,13 +26,18 @@ import { describeError } from '@/lib/errors';
 type Aisle = StorageLocation | 'all';
 
 // The one authored motion: rows settle into place as items are used up or added.
-// Reduce Motion (system setting) turns all three off.
-const layout = LinearTransition.duration(220).reduceMotion(ReduceMotion.System);
-const entering = FadeIn.duration(180).reduceMotion(ReduceMotion.System);
-const exiting = FadeOut.duration(160).reduceMotion(ReduceMotion.System);
+// Reduce Motion (Android: "Remove animations") turns all three off by not passing them at all:
+// with ReduceMotion.System instead, a newly added row stayed invisible on Android.
+const motion = {
+  layout: LinearTransition.duration(220),
+  entering: FadeIn.duration(180),
+  exiting: FadeOut.duration(160),
+};
+const still = { layout: undefined, entering: undefined, exiting: undefined };
 
 export default function FridgeScreen() {
   const theme = useTheme();
+  const { layout, entering, exiting } = useReducedMotion() ? still : motion;
   const items = useActiveItems();
   const [aisle, setAisle] = useState<Aisle>('all');
 
