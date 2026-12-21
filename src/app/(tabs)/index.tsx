@@ -1,6 +1,13 @@
 import { router } from 'expo-router';
-import { useMemo, useState, type ReactElement } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import {
+  ActivityIndicator,
+  BackHandler,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  View,
+} from 'react-native';
 import Animated, {
   FadeIn,
   FadeOut,
@@ -15,11 +22,17 @@ import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { MaxContentWidth, Radius, Spacing, TouchTarget } from '@/constants/theme';
-import { useActiveItems } from '@/features/items/hooks';
+import { useActiveItems, useDeleteItems, useUpdateItems } from '@/features/items/hooks';
 import { ItemRow } from '@/features/items/item-row';
-import { groupItems } from '@/features/items/logic';
-import { STORAGE_LABELS, STORAGE_LOCATIONS, type StorageLocation } from '@/features/items/types';
+import { groupItems, isPastGrace, shelfRows, type ShelfRow } from '@/features/items/logic';
+import {
+  STORAGE_LABELS,
+  STORAGE_LOCATIONS,
+  type ItemStatus,
+  type StorageLocation,
+} from '@/features/items/types';
 import { useTheme } from '@/hooks/use-theme';
+import { confirm } from '@/lib/confirm';
 import { daysUntil } from '@/lib/dates';
 import { describeError } from '@/lib/errors';
 
@@ -34,14 +47,25 @@ const exiting = FadeOut.duration(160).reduceMotion(ReduceMotion.System);
 export default function FridgeScreen() {
   const theme = useTheme();
   const items = useActiveItems();
+  const updateMany = useUpdateItems();
+  const deleteMany = useDeleteItems();
   const [aisle, setAisle] = useState<Aisle>('all');
+  /** Ids ticked in select mode; null when not selecting. */
+  const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
 
-  const all = useMemo(() => items.data ?? [], [items.data]);
+  // Items past the grace day are on their way out, so they aren't counted or shown.
+  const all = useMemo(() => (items.data ?? []).filter((i) => !isPastGrace(i)), [items.data]);
   const rows = useMemo(
-    () => groupItems(all, { storage: aisle === 'all' ? null : aisle }).flatMap((s) => s.data),
+    () => shelfRows(groupItems(all, { storage: aisle === 'all' ? null : aisle })),
     [all, aisle],
   );
+  const visibleIds = useMemo(
+    () => rows.flatMap((row) => (row.kind === 'item' ? [row.item.id] : [])),
+    [rows],
+  );
   const total = all.length;
+  // Select mode ends by itself when the fridge empties out.
+  const selecting = selected !== null && total > 0;
   const dueThisWeek = all.filter((i) => daysUntil(i.expires_on) <= 7).length;
 
   const tabs: AisleTab<Aisle>[] = [
@@ -53,11 +77,69 @@ export default function FridgeScreen() {
     })),
   ];
 
+  const stopSelecting = useCallback(() => setSelected(null), []);
+  const startSelecting = useCallback((id: string) => setSelected(new Set([id])), []);
+  const toggle = useCallback(
+    (id: string) =>
+      setSelected((old) => {
+        const next = new Set(old ?? []);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      }),
+    [],
+  );
+
+  // Only ticked items that are still on screen count (e.g. after switching aisles).
+  const chosen = useMemo(
+    () => (selected ? visibleIds.filter((id) => selected.has(id)) : []),
+    [selected, visibleIds],
+  );
+  const allChosen = visibleIds.length > 0 && chosen.length === visibleIds.length;
+
+  // Android back button leaves select mode instead of the screen.
+  useEffect(() => {
+    if (!selecting) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      stopSelecting();
+      return true;
+    });
+    return () => sub.remove();
+  }, [selecting, stopSelecting]);
+
+  const [bulkError, setBulkError] = useState<string | null>(null);
+  const count = chosen.length;
+  const itemsWord = `${count} item${count === 1 ? '' : 's'}`;
+
+  const setStatus = (status: ItemStatus) => {
+    setBulkError(null);
+    updateMany.mutate(
+      { ids: chosen, changes: { status } },
+      { onError: (e) => setBulkError(describeError(e, "Couldn't update those items.")) },
+    );
+    stopSelecting();
+  };
+
+  const onDelete = async () => {
+    const ok = await confirm(
+      `Delete ${itemsWord}?`,
+      'They will be removed permanently. To keep them in your history, use "Used it up" or "Threw out" instead.',
+      'Delete',
+    );
+    if (!ok) return;
+    setBulkError(null);
+    deleteMany.mutate(chosen, {
+      onError: (e) => setBulkError(describeError(e, "Couldn't delete those items.")),
+    });
+    stopSelecting();
+  };
+
   let summary = 'Nothing tracked yet';
   if (total > 0) {
     summary = `${total} item${total === 1 ? '' : 's'}`;
     summary += dueThisWeek > 0 ? ` · ${dueThisWeek} need you this week` : ' · all fresh';
   }
+  if (selecting) summary = count > 0 ? `${itemsWord} selected` : 'Tap items to select them';
 
   let empty: ReactElement | undefined;
   if (items.isPending) {
@@ -110,20 +192,37 @@ export default function FridgeScreen() {
           <View style={styles.titleRow}>
             <View style={styles.flex}>
               <ThemedText type="display" accessibilityRole="header">
-                Fridge
+                {selecting ? 'Select' : 'Fridge'}
               </ThemedText>
-              <ThemedText themeColor="textSecondary">{summary}</ThemedText>
+              <ThemedText themeColor="textSecondary" accessibilityLiveRegion="polite">
+                {summary}
+              </ThemedText>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add an item by hand"
-              onPress={() => router.push('/item/new')}
-              style={({ pressed }) => [
-                styles.addButton,
-                { borderColor: theme.line, opacity: pressed ? 0.6 : 1 },
-              ]}>
-              <Icon name="plus" size={26} color={theme.text} />
-            </Pressable>
+            {selecting ? (
+              <View style={styles.selectActions}>
+                <TextButton
+                  label={allChosen ? 'Clear' : 'Select all'}
+                  onPress={() => setSelected(new Set(allChosen ? [] : visibleIds))}
+                />
+                <TextButton label="Cancel" onPress={stopSelecting} />
+              </View>
+            ) : (
+              <View style={styles.selectActions}>
+                {total > 0 ? (
+                  <TextButton label="Select" onPress={() => setSelected(new Set())} />
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add an item by hand"
+                  onPress={() => router.push('/item/new')}
+                  style={({ pressed }) => [
+                    styles.addButton,
+                    { borderColor: theme.line, opacity: pressed ? 0.6 : 1 },
+                  ]}>
+                  <Icon name="plus" size={26} color={theme.text} />
+                </Pressable>
+              </View>
+            )}
           </View>
         </View>
         {total > 0 ? (
@@ -138,12 +237,34 @@ export default function FridgeScreen() {
         <Animated.FlatList
           style={styles.flex}
           data={rows}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <Animated.View entering={entering} exiting={exiting}>
-              <ItemRow item={item} showStorage={aisle === 'all'} />
-            </Animated.View>
-          )}
+          keyExtractor={(row: ShelfRow) => row.key}
+          extraData={selected}
+          renderItem={({ item: row }: { item: ShelfRow }) =>
+            row.kind === 'header' ? (
+              <Animated.View entering={entering} exiting={exiting} style={styles.sectionHeader}>
+                <ThemedText
+                  type="small"
+                  accessibilityRole="header"
+                  style={[styles.sectionTitle, { color: theme.expired }]}>
+                  {row.title}
+                </ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {row.note}
+                </ThemedText>
+              </Animated.View>
+            ) : (
+              <Animated.View entering={entering} exiting={exiting}>
+                <ItemRow
+                  item={row.item}
+                  showStorage={aisle === 'all'}
+                  selecting={selecting}
+                  selected={selecting && (selected?.has(row.item.id) ?? false)}
+                  onToggle={toggle}
+                  onStartSelecting={startSelecting}
+                />
+              </Animated.View>
+            )
+          }
           itemLayoutAnimation={layout}
           ListEmptyComponent={empty}
           ItemSeparatorComponent={Separator}
@@ -160,18 +281,55 @@ export default function FridgeScreen() {
       </LayoutAnimationConfig>
 
       <View style={styles.scanDock}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push('/scan')}
-          style={({ pressed }) => [
-            styles.scanBar,
-            { backgroundColor: theme.tint, transform: [{ scale: pressed ? 0.985 : 1 }] },
-          ]}>
-          <Icon name="receipt-text-outline" size={22} color={theme.onTint} />
-          <ThemedText type="default" style={[styles.scanText, { color: theme.onTint }]}>
-            Scan a receipt
+        {bulkError && !selecting ? (
+          <ThemedText themeColor="danger" style={[styles.centerText, styles.bulkError]}>
+            {bulkError}
           </ThemedText>
-        </Pressable>
+        ) : null}
+        {selecting ? (
+          <View style={styles.bulkRow}>
+            <View style={styles.flex}>
+              <Button
+                label="Used it up"
+                icon="check"
+                variant="secondary"
+                disabled={count === 0}
+                onPress={() => setStatus('consumed')}
+              />
+            </View>
+            <View style={styles.flex}>
+              <Button
+                label="Threw out"
+                icon="trash-can-outline"
+                variant="secondary"
+                disabled={count === 0}
+                onPress={() => setStatus('discarded')}
+              />
+            </View>
+          </View>
+        ) : null}
+        {selecting ? (
+          <Button
+            label={count > 0 ? `Delete ${itemsWord}` : 'Delete'}
+            icon="delete-outline"
+            variant="danger"
+            disabled={count === 0}
+            onPress={onDelete}
+          />
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/scan')}
+            style={({ pressed }) => [
+              styles.scanBar,
+              { backgroundColor: theme.tint, transform: [{ scale: pressed ? 0.985 : 1 }] },
+            ]}>
+            <Icon name="receipt-text-outline" size={22} color={theme.onTint} />
+            <ThemedText type="default" style={[styles.scanText, { color: theme.onTint }]}>
+              Scan a receipt
+            </ThemedText>
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -179,6 +337,20 @@ export default function FridgeScreen() {
 
 function Separator() {
   return <View style={styles.separator} />;
+}
+
+/** A plain word button for the select-mode header. */
+function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [styles.textButton, { opacity: pressed ? 0.6 : 1 }]}>
+      <ThemedText style={[styles.textButtonLabel, { color: theme.tint }]}>{label}</ThemedText>
+    </Pressable>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -223,6 +395,36 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: 10,
+  },
+  selectActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  textButton: {
+    minHeight: TouchTarget,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.two,
+  },
+  textButtonLabel: {
+    fontWeight: '700',
+  },
+  sectionHeader: {
+    gap: 2,
+    paddingHorizontal: Spacing.one,
+  },
+  sectionTitle: {
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  bulkRow: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+    marginBottom: Spacing.two,
+  },
+  bulkError: {
+    marginBottom: Spacing.two,
   },
   scanDock: {
     paddingHorizontal: Spacing.three,

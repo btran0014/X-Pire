@@ -2,12 +2,14 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import {
   deleteItem,
+  deleteItems,
   fetchActiveItems,
   fetchItem,
   insertItem,
   insertItems,
   searchShelfLife,
   updateItem,
+  updateItems,
 } from './api';
 import type { Item, ItemChanges, NewItem, StorageLocation } from './types';
 
@@ -17,7 +19,7 @@ export const itemKeys = {
 };
 
 export function useActiveItems() {
-  return useQuery({ queryKey: itemKeys.active, queryFn: fetchActiveItems });
+  return useQuery({ queryKey: itemKeys.active, queryFn: () => fetchActiveItems() });
 }
 
 export function useItem(id: string) {
@@ -106,6 +108,53 @@ export function useDeleteItem() {
       return { previous };
     },
     onError: (_error, _id, context) => {
+      if (context?.previous) queryClient.setQueryData(itemKeys.active, context.previous);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: itemKeys.active }),
+  });
+}
+
+/** Marks several items as used up or thrown out at once, dropping them from the list right away. */
+export function useUpdateItems() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ ids, changes }: { ids: readonly string[]; changes: ItemChanges }) =>
+      updateItems(ids, changes),
+    onMutate: async ({ ids, changes }) => {
+      await queryClient.cancelQueries({ queryKey: itemKeys.active });
+      const previous = queryClient.getQueryData<Item[]>(itemKeys.active);
+      const chosen = new Set(ids);
+      queryClient.setQueryData<Item[]>(itemKeys.active, (old) =>
+        (old ?? [])
+          .map((item) => (chosen.has(item.id) ? { ...item, ...changes } : item))
+          .filter((item) => item.status === 'active'),
+      );
+      return { previous };
+    },
+    onError: (_error, _vars, context) => {
+      if (context?.previous) queryClient.setQueryData(itemKeys.active, context.previous);
+    },
+    onSuccess: (updated) => {
+      for (const item of updated) queryClient.setQueryData(itemKeys.detail(item.id), item);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: itemKeys.active }),
+  });
+}
+
+export function useDeleteItems() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: readonly string[]) => deleteItems(ids),
+    onMutate: async (ids) => {
+      await queryClient.cancelQueries({ queryKey: itemKeys.active });
+      const previous = queryClient.getQueryData<Item[]>(itemKeys.active);
+      const chosen = new Set(ids);
+      queryClient.setQueryData<Item[]>(itemKeys.active, (old) =>
+        (old ?? []).filter((item) => !chosen.has(item.id)),
+      );
+      return { previous };
+    },
+    onError: (_error, _ids, context) => {
       if (context?.previous) queryClient.setQueryData(itemKeys.active, context.previous);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: itemKeys.active }),

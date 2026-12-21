@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { ItemAvatar } from '@/components/item-avatar';
 import { ShelfTag } from '@/components/shelf-tag';
 import { ThemedText } from '@/components/themed-text';
@@ -14,10 +15,23 @@ type ItemRowProps = {
   item: Item;
   /** Show where it is kept (on the All aisle, where it isn't obvious). */
   showStorage?: boolean;
+  /** Select mode: a tap ticks the row instead of opening it. */
+  selecting?: boolean;
+  selected?: boolean;
+  onToggle?: (id: string) => void;
+  /** A long press starts select mode with this row ticked. */
+  onStartSelecting?: (id: string) => void;
 };
 
 /** One shelf label: the product, where its date came from, and the days-left tag. */
-export function ItemRow({ item, showStorage }: ItemRowProps) {
+export function ItemRow({
+  item,
+  showStorage,
+  selecting,
+  selected,
+  onToggle,
+  onStartSelecting,
+}: ItemRowProps) {
   const theme = useTheme();
   const meta = [
     EXPIRY_SOURCE_LABELS[item.expiry_source],
@@ -26,19 +40,49 @@ export function ItemRow({ item, showStorage }: ItemRowProps) {
     .filter(Boolean)
     .join(' · ');
 
+  const label = `${item.name}${item.quantity > 1 ? `, ${item.quantity} of them` : ''}, ${tagFace(item.expires_on).spoken}. ${meta}`;
+
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/item/[id]', params: { id: item.id } })}
-      accessibilityRole="button"
-      accessibilityLabel={`${item.name}${item.quantity > 1 ? `, ${item.quantity} of them` : ''}, ${tagFace(item.expires_on).spoken}. ${meta}`}
-      accessibilityHint="Opens the item to edit it or mark it used"
+      onPress={() =>
+        selecting
+          ? onToggle?.(item.id)
+          : router.push({ pathname: '/item/[id]', params: { id: item.id } })
+      }
+      onLongPress={selecting || !onStartSelecting ? undefined : () => onStartSelecting(item.id)}
+      accessibilityRole={selecting ? 'checkbox' : 'button'}
+      accessibilityState={selecting ? { checked: !!selected } : undefined}
+      accessibilityLabel={label}
+      accessibilityHint={
+        selecting ? undefined : 'Opens the item. Long press to select several items.'
+      }
+      accessibilityActions={
+        !selecting && onStartSelecting ? [{ name: 'longpress', label: 'Select items' }] : undefined
+      }
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'longpress') onStartSelecting?.(item.id);
+      }}
       style={({ pressed }) => [
         styles.row,
         {
-          backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement,
-          borderColor: theme.line,
+          backgroundColor: selected
+            ? theme.tintSoft
+            : pressed
+              ? theme.backgroundSelected
+              : theme.backgroundElement,
+          borderColor: selected ? theme.tint : theme.line,
         },
+        selected && styles.selectedRow,
       ]}>
+      {selecting ? (
+        <View style={styles.check} accessibilityElementsHidden importantForAccessibility="no">
+          <Icon
+            name={selected ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'}
+            size={26}
+            color={selected ? theme.tint : theme.textSecondary}
+          />
+        </View>
+      ) : null}
       <ItemAvatar
         name={item.name}
         imageUrl={item.image_url}
@@ -65,6 +109,14 @@ export function ItemRow({ item, showStorage }: ItemRowProps) {
 }
 
 const styles = StyleSheet.create({
+  check: {
+    justifyContent: 'center',
+    paddingLeft: Spacing.three,
+    paddingRight: Spacing.one,
+  },
+  selectedRow: {
+    borderWidth: 1.5,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'stretch',

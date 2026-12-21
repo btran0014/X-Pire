@@ -1,4 +1,11 @@
-import { addDaysIso, expiryStatus, todayIso, type ExpiryStatus, type IsoDate } from '@/lib/dates';
+import {
+  addDaysIso,
+  daysUntil,
+  expiryStatus,
+  todayIso,
+  type ExpiryStatus,
+  type IsoDate,
+} from '@/lib/dates';
 
 import type { Item, ShelfLife, StorageLocation } from './types';
 
@@ -18,7 +25,8 @@ const SECTION_ORDER: ExpiryStatus[] = ['expired', 'expiringSoon', 'fresh'];
 
 /**
  * Groups active items into Expired / Expiring soon / Fresh, soonest expiry first,
- * optionally filtered to one storage location. Empty sections are left out.
+ * optionally filtered to one storage location. Empty sections are left out, and so are
+ * items past the grace period (they are on their way out of the fridge).
  */
 export function groupItems(
   items: readonly Item[],
@@ -30,6 +38,7 @@ export function groupItems(
   for (const item of items) {
     if (item.status !== 'active') continue;
     if (options.storage && item.storage !== options.storage) continue;
+    if (isPastGrace(item, today)) continue;
     buckets[expiryStatus(item.expires_on, today)].push(item);
   }
 
@@ -40,6 +49,56 @@ export function groupItems(
       (a, b) => a.expires_on.localeCompare(b.expires_on) || a.name.localeCompare(b.name),
     ),
   }));
+}
+
+/** One entry in the fridge list: a section note or an item. */
+export type ShelfRow =
+  | { kind: 'header'; key: string; title: string; note: string }
+  | { kind: 'item'; key: string; item: Item };
+
+/**
+ * Flattens sections into list rows. Only the Expired section gets a header, which says
+ * that those items leave the fridge on their own after the grace day.
+ */
+export function shelfRows(sections: readonly ItemSection[]): ShelfRow[] {
+  return sections.flatMap((section): ShelfRow[] => {
+    const items = section.data.map((item): ShelfRow => ({ kind: 'item', key: item.id, item }));
+    if (section.status !== 'expired') return items;
+    return [
+      {
+        kind: 'header',
+        key: 'header-expired',
+        title: section.title,
+        note: 'These leave your fridge tomorrow, marked as thrown out.',
+      },
+      ...items,
+    ];
+  });
+}
+
+/**
+ * Expired items stay in the Expired section for this many days after their date, so the
+ * user sees what went off before it leaves the fridge on its own.
+ */
+export const EXPIRED_GRACE_DAYS = 1;
+
+/** True once an active item is past its date by more than the grace period. */
+export function isPastGrace(item: Pick<Item, 'expires_on'>, today: IsoDate = todayIso()): boolean {
+  return daysUntil(item.expires_on, today) < -EXPIRED_GRACE_DAYS;
+}
+
+/**
+ * Splits active items into the ones to keep on the shelf and the ones past the grace
+ * period, which get marked as thrown out.
+ */
+export function splitPastGrace<T extends Pick<Item, 'expires_on'>>(
+  items: readonly T[],
+  today: IsoDate = todayIso(),
+): { keep: T[]; stale: T[] } {
+  const keep: T[] = [];
+  const stale: T[] = [];
+  for (const item of items) (isPastGrace(item, today) ? stale : keep).push(item);
+  return { keep, stale };
 }
 
 /** "Milk (plain or flavored)" */
