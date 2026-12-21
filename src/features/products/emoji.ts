@@ -48,8 +48,8 @@ const RULES: [RegExp, string][] = [
   // Bakery and grains
   [/\b(bagels?)\b/, '🥯'],
   [/\b(croissant|pastry|muffin|donut|doughnut)/, '🥐'],
-  [/\b(tortilla|wrap|pita|naan|flatbread)/, '🫓'],
-  [/\b(bread|bun|roll|loaf|toast|baguette)/, '🍞'],
+  [/\b(tortilla|wraps?\b|pita|naan|flatbread)/, '🫓'],
+  [/\b(bread|buns?\b|rolls?\b|loaf|toast\b|baguette)/, '🍞'],
   [/\b(rice)\b/, '🍚'],
   [/\b(pasta|spaghetti|noodle|macaroni|penne)/, '🍝'],
   [/\b(cereal|oat|granola|muesli|müsli)/, '🥣'],

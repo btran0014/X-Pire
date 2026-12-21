@@ -10,7 +10,7 @@ import { OffCredit } from '@/components/off-credit';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Radius, Spacing } from '@/constants/theme';
-import { normalizeBarcode } from '@/features/products/barcode';
+import { scannedBarcode } from '@/features/products/barcode';
 import { lookupBarcode } from '@/features/products/lookup';
 import {
   ProductLookupError,
@@ -39,9 +39,9 @@ export default function ScanBarcodeScreen() {
     router.back();
   };
 
-  const onScanned = async ({ data }: BarcodeScanningResult) => {
+  const onScanned = async (scan: BarcodeScanningResult) => {
     if (handling.current) return;
-    const barcode = normalizeBarcode(data);
+    const barcode = scannedBarcode(scan);
     if (!barcode) return; // not a product barcode (e.g. a QR code); keep scanning
     handling.current = true;
     setState({ step: 'looking', barcode });

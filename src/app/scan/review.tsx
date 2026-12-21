@@ -37,6 +37,7 @@ import {
 } from '@/features/scan/review';
 import { useAutoPhotos } from '@/features/scan/use-auto-photos';
 import { useTheme } from '@/hooks/use-theme';
+import { describeError } from '@/lib/errors';
 
 export default function ReviewScreen() {
   const { receiptId } = useLocalSearchParams<{ receiptId: string }>();
@@ -86,6 +87,7 @@ export default function ReviewScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ThemedView style={styles.flex}>
         <FlatList
+          testID="review-list"
           data={rows}
           keyExtractor={(row) => row.key}
           contentInsetAdjustmentBehavior="automatic"
@@ -134,7 +136,7 @@ export default function ReviewScreen() {
           ]}>
           {add.isError ? (
             <ThemedText type="small" themeColor="danger">
-              Couldn&apos;t save: {add.error.message}
+              {describeError(add.error, `Couldn't save: ${add.error.message}`)}
             </ThemedText>
           ) : null}
           {Object.keys(errors).length > 0 ? (
@@ -178,8 +180,9 @@ function ReviewCard({
 }) {
   const theme = useTheme();
 
-  // A barcode printed on the receipt resolves to the exact product (photo, brand, name).
-  const printed = useBarcodeProduct(row.barcode && !row.imageUrl ? row.barcode : null);
+  // A barcode printed on the receipt resolves to the exact product (photo, brand, name). Once only:
+  // the list unmounts cards that scroll away, and applying it again would undo the user's edits.
+  const printed = useBarcodeProduct(row.barcode && !row.productApplied ? row.barcode : null);
   useEffect(() => {
     if (printed.data) onChange(productChanges(printed.data));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- apply once when the lookup lands

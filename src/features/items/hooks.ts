@@ -160,9 +160,3 @@ export function useDeleteItems() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: itemKeys.active }),
   });
 }
-
-/** One-tap quantity change: decreasing from 1 marks the item as used up (consumed). */
-export function quantityChange(item: Item, delta: 1 | -1): ItemChanges {
-  if (delta === -1 && item.quantity <= 1) return { status: 'consumed' };
-  return { quantity: Math.min(999, item.quantity + delta) };
-}

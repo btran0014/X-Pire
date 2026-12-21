@@ -2,7 +2,7 @@
 import { describe, expect, jest } from '@jest/globals';
 import { Alert } from 'react-native';
 
-import { item } from '@/test-utils/fixtures';
+import { inDays, item, MILK_SHELF_LIFE } from '@/test-utils/fixtures';
 import { appTest, fakeBackend, fireEvent, renderApp, screen } from '@/test-utils/render-app';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories can't use import
@@ -61,6 +61,23 @@ describe('Item detail', () => {
     expect(await screen.findByText(/^1 item/)).toBeOnTheScreen();
     expect(fakeBackend().calls.map((c) => c.name)).toContain('items.delete');
     alert.mockRestore();
+  });
+
+  appTest('a USDA match without a date does not claim the old date', async () => {
+    fakeBackend().seedShelfLife([
+      { ...MILK_SHELF_LIFE, min_days: null, max_days: null, tips: 'Use the date on the package' },
+    ]);
+    await openMilk();
+    await fireEvent.changeText(screen.getByLabelText('Item name'), 'milk');
+    await fireEvent.press(await screen.findByRole('button', { name: /reduced-fat/ }));
+    await screen.findByText('Use the date on the package');
+    await fireEvent.press(screen.getByRole('button', { name: /Save changes/ }));
+
+    await screen.findByText(/^2 items/);
+    const update = fakeBackend().calls.find((c) => c.name === 'items.update');
+    expect(update?.args).toMatchObject({
+      payload: { expires_on: inDays(3), expiry_source: 'manual' },
+    });
   });
 
   appTest('a missing item says so and offers a way back', async () => {

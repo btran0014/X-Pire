@@ -1,21 +1,10 @@
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 
-import { supabase } from '@/lib/supabase';
 import { todayIso } from '@/lib/dates';
 
-import type { Item } from '../items/types';
+import { fetchAllItems } from './all-items';
 import { itemsToCsv } from './csv';
-
-/** All of the user's items, including used-up and thrown-out ones. */
-export async function fetchAllItems(): Promise<Item[]> {
-  const { data, error } = await supabase
-    .from('items')
-    .select('*')
-    .order('created_at', { ascending: true });
-  if (error) throw error;
-  return data;
-}
 
 /** Writes a CSV of every item and opens the share sheet. */
 export async function exportItemsCsv(): Promise<number> {

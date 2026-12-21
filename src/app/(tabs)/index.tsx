@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -32,6 +32,7 @@ import {
   type StorageLocation,
 } from '@/features/items/types';
 import { useTheme } from '@/hooks/use-theme';
+import { useToday } from '@/hooks/use-today';
 import { confirm } from '@/lib/confirm';
 import { daysUntil } from '@/lib/dates';
 import { describeError } from '@/lib/errors';
@@ -50,6 +51,7 @@ const still = { layout: undefined, entering: undefined, exiting: undefined };
 
 export default function FridgeScreen() {
   const theme = useTheme();
+  const today = useToday();
   const { layout, entering, exiting } = useReducedMotion() ? still : motion;
   const items = useActiveItems();
   const updateMany = useUpdateItems();
@@ -59,19 +61,23 @@ export default function FridgeScreen() {
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
 
   // Items past the grace day are on their way out, so they aren't counted or shown.
-  const all = useMemo(() => (items.data ?? []).filter((i) => !isPastGrace(i)), [items.data]);
+  const all = useMemo(
+    () => (items.data ?? []).filter((i) => !isPastGrace(i, today)),
+    [items.data, today],
+  );
   const rows = useMemo(
-    () => shelfRows(groupItems(all, { storage: aisle === 'all' ? null : aisle })),
-    [all, aisle],
+    () => shelfRows(groupItems(all, { today, storage: aisle === 'all' ? null : aisle })),
+    [all, aisle, today],
   );
   const visibleIds = useMemo(
     () => rows.flatMap((row) => (row.kind === 'item' ? [row.item.id] : [])),
     [rows],
   );
   const total = all.length;
-  // Select mode ends by itself when the fridge empties out.
+  // Select mode ends by itself when the fridge empties out, and stays off when it fills again.
+  if (selected !== null && total === 0) setSelected(null);
   const selecting = selected !== null && total > 0;
-  const dueThisWeek = all.filter((i) => daysUntil(i.expires_on) <= 7).length;
+  const dueThisWeek = all.filter((i) => daysUntil(i.expires_on, today) <= 7).length;
 
   const tabs: AisleTab<Aisle>[] = [
     { value: 'all', label: 'All', count: total },
@@ -102,15 +108,25 @@ export default function FridgeScreen() {
   );
   const allChosen = visibleIds.length > 0 && chosen.length === visibleIds.length;
 
-  // Android back button leaves select mode instead of the screen.
-  useEffect(() => {
-    if (!selecting) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      stopSelecting();
-      return true;
-    });
-    return () => sub.remove();
-  }, [selecting, stopSelecting]);
+  // Android back button leaves select mode instead of the screen. Only while this tab is in
+  // front: it stays mounted behind the other tabs, where back must keep its usual meaning.
+  useFocusEffect(
+    useCallback(() => {
+      if (!selecting) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        stopSelecting();
+        return true;
+      });
+      return () => sub.remove();
+    }, [selecting, stopSelecting]),
+  );
+
+  // The spinner is for the user's own pull, not for refreshes in the background.
+  const [pulled, setPulled] = useState(false);
+  const onPull = () => {
+    setPulled(true);
+    void items.refetch().finally(() => setPulled(false));
+  };
 
   const [bulkError, setBulkError] = useState<string | null>(null);
   const count = chosen.length;
@@ -142,7 +158,10 @@ export default function FridgeScreen() {
   let summary = 'Nothing tracked yet';
   if (total > 0) {
     summary = `${total} item${total === 1 ? '' : 's'}`;
-    summary += dueThisWeek > 0 ? ` · ${dueThisWeek} need you this week` : ' · all fresh';
+    summary +=
+      dueThisWeek > 0
+        ? ` · ${dueThisWeek} need${dueThisWeek === 1 ? 's' : ''} you this week`
+        : ' · all fresh';
   }
   if (selecting) summary = count > 0 ? `${itemsWord} selected` : 'Tap items to select them';
 
@@ -276,8 +295,8 @@ export default function FridgeScreen() {
           contentContainerStyle={styles.list}
           refreshControl={
             <RefreshControl
-              refreshing={items.isRefetching}
-              onRefresh={() => void items.refetch()}
+              refreshing={pulled}
+              onRefresh={onPull}
               tintColor={theme.tint}
               colors={[theme.tint]}
             />

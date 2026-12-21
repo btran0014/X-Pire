@@ -30,6 +30,7 @@ function row(over: Partial<ReviewRow>): ReviewRow {
     doubt: null,
     packaged: null,
     photoGuess: false,
+    productApplied: false,
     ...over,
   };
 }

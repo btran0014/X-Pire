@@ -8,6 +8,7 @@
  *   jest.mock('@/lib/supabase', () => require('@/test-utils/fake-supabase').fakeSupabaseModule());
  *
  * and `fakeBackend()` inside the test to seed rows, fail calls or read what was written.
+ * Items belong to a user and only the signed-in user's own are reachable, like RLS does it.
  * Real database rules (RLS, constraints) are covered by supabase/tests and tests/integration.
  */
 import type { Item, ShelfLife } from '@/features/items/types';
@@ -24,8 +25,13 @@ class Backend {
   /** Every call that reached the fake server, in order: `items.insert`, `rpc.search_shelf_life`… */
   calls: { name: string; args: unknown }[] = [];
   functions: Record<string, FunctionHandler> = {};
-  session: { user: { id: string; is_anonymous: boolean }; access_token: string } | null = null;
+  session: {
+    user: { id: string; is_anonymous: boolean; email?: string };
+    access_token: string;
+  } | null = null;
   signInError: string | null = null;
+  /** Existing email accounts, by address: any code signs in to that user id. */
+  accounts: Record<string, string> = {};
   private failures = new Map<string, { error: Error; times: number }>();
   private nextId = 1;
 
@@ -35,6 +41,7 @@ class Backend {
     this.functions = {};
     this.session = null;
     this.signInError = null;
+    this.accounts = {};
     this.failures.clear();
     this.nextId = 1;
   }
@@ -113,7 +120,10 @@ class Query implements PromiseLike<Result> {
   private op: 'select' | 'insert' | 'update' | 'delete' = 'select';
   private payload: Row | Row[] | null = null;
   private filters: [string, unknown][] = [];
-  private sort: { column: string; ascending: boolean } | null = null;
+  private anyOf: [string, unknown[]][] = [];
+  private excluded: [string, unknown][] = [];
+  private sort: { column: string; ascending: boolean }[] = [];
+  private window: [number, number] | null = null;
   private returning = false;
   private mode: 'many' | 'single' | 'maybeSingle' = 'many';
 
@@ -143,7 +153,23 @@ class Query implements PromiseLike<Result> {
     return this;
   }
   order(column: string, options?: { ascending?: boolean }) {
-    this.sort = { column, ascending: options?.ascending ?? true };
+    this.sort.push({ column, ascending: options?.ascending ?? true });
+    return this;
+  }
+  in(column: string, values: unknown[]) {
+    this.anyOf.push([column, values]);
+    return this;
+  }
+  not(column: string, _operator: 'is', value: null) {
+    this.excluded.push([column, value]);
+    return this;
+  }
+  limit(count: number) {
+    return this.range(0, count - 1);
+  }
+  /** Both ends included, like Supabase. */
+  range(from: number, to: number) {
+    this.window = [from, to];
     return this;
   }
   single() {
@@ -164,7 +190,11 @@ class Query implements PromiseLike<Result> {
       .then(onFulfilled, onRejected);
   }
 
-  private matches = (row: Row) => this.filters.every(([col, val]) => row[col] === val);
+  private matches = (row: Row) =>
+    (this.table !== 'items' || row.user_id === backend.session?.user.id) &&
+    this.filters.every(([col, val]) => row[col] === val) &&
+    this.anyOf.every(([col, vals]) => vals.includes(row[col])) &&
+    this.excluded.every(([col, val]) => row[col] !== val);
 
   private run(): Result {
     const name = `${this.table}.${this.op}`;
@@ -176,16 +206,22 @@ class Query implements PromiseLike<Result> {
     let out: Row[] = [];
     if (this.op === 'select') {
       out = rows.filter(this.matches);
-      if (this.sort) {
-        const { column, ascending } = this.sort;
-        out = [...out].sort(
-          (a, b) => String(a[column]).localeCompare(String(b[column])) * (ascending ? 1 : -1),
-        );
-      }
+      out = [...out].sort((a, b) => {
+        for (const { column, ascending } of this.sort) {
+          const order = String(a[column]).localeCompare(String(b[column]));
+          if (order !== 0) return ascending ? order : -order;
+        }
+        return 0;
+      });
+      // Supabase never returns more than 1000 rows at once.
+      const [from, to] = this.window ?? [0, Infinity];
+      out = out.slice(from, Math.min(to + 1, from + 1000));
     } else if (this.op === 'insert') {
       const list = Array.isArray(this.payload) ? this.payload : [this.payload ?? {}];
       out = list.map((row) =>
-        this.table === 'items' ? backend.itemDefaults(row) : { id: backend.newId(), ...row },
+        this.table === 'items'
+          ? backend.itemDefaults({ user_id: backend.session?.user.id, ...row })
+          : { id: backend.newId(), ...row },
       );
       rows.push(...out);
     } else if (this.op === 'update') {
@@ -263,7 +299,25 @@ export const supabase = {
       setTimeout(() => emit('SIGNED_IN'), 0);
       return { data: { session: backend.session }, error: null };
     },
-    signOut: async () => {
+    signInWithOtp: async (args: { email: string }) => {
+      backend.calls.push({ name: 'auth.signInWithOtp', args });
+      return backend.accounts[args.email]
+        ? { data: {}, error: null }
+        : { data: {}, error: new Error('Signups not allowed for otp') };
+    },
+    verifyOtp: async (args: { email: string }) => {
+      backend.calls.push({ name: 'auth.verifyOtp', args });
+      const failure = backend.takeFailure('auth.verifyOtp');
+      if (failure) return { data: { session: null }, error: failure };
+      backend.session = {
+        user: { id: backend.accounts[args.email]!, is_anonymous: false, email: args.email },
+        access_token: 'fake-token',
+      };
+      emit('SIGNED_IN'); // like the real client, before the call resolves
+      return { data: { session: backend.session }, error: null };
+    },
+    signOut: async (options?: { scope?: string }) => {
+      backend.calls.push({ name: 'auth.signOut', args: options ?? null });
       backend.session = null;
       setTimeout(() => emit('SIGNED_OUT'), 0);
       return { error: null };

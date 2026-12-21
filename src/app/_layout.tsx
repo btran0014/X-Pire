@@ -4,12 +4,12 @@ import {
   BarlowCondensed_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/barlow-condensed';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { AppState, Platform, useColorScheme } from 'react-native';
 
 import { AuthGate } from '@/components/auth-gate';
 import { Colors, DisplayFonts } from '@/constants/theme';
@@ -52,6 +52,16 @@ export default function RootLayout() {
         },
       }),
   );
+
+  // Coming back to the app refreshes what's on screen (another phone on the same account may have
+  // changed it). React Query only notices this by itself in a browser.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const subscription = AppState.addEventListener('change', (state) =>
+      focusManager.setFocused(state === 'active'),
+    );
+    return () => subscription.remove();
+  }, []);
 
   // Keep the splash up until the label typeface is ready (or failed: the system font then stands in).
   const ready = fontsLoaded || !!fontError;

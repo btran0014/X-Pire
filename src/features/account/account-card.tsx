@@ -44,6 +44,7 @@ export function AccountCard() {
     mutationFn: ({ flow, address }: { flow: Flow; address: string }) =>
       flow === 'save' ? sendLinkCode(address) : sendSignInCode(address),
     onSuccess: (_d, { flow, address }) => {
+      verify.reset(); // a new code: "that code is wrong" no longer applies
       setStep({ flow, stage: 'code', email: address });
       setCode('');
     },
@@ -68,6 +69,12 @@ export function AccountCard() {
 
   const error = send.error ?? verify.error ?? exporter.error ?? remover.error;
   const busy = send.isPending || verify.isPending || remover.isPending;
+
+  const cancel = () => {
+    send.reset();
+    verify.reset();
+    setStep(null);
+  };
 
   const start = async (flow: Flow) => {
     setMessage(null);
@@ -135,7 +142,7 @@ export function AccountCard() {
             disabled={!isValidEmail(email)}
             onPress={() => send.mutate({ flow: step.flow, address: email.trim() })}
           />
-          <Button label="Cancel" variant="secondary" onPress={() => setStep(null)} />
+          <Button label="Cancel" variant="secondary" onPress={cancel} />
         </View>
       ) : null}
 
@@ -168,7 +175,7 @@ export function AccountCard() {
             disabled={send.isPending}
             onPress={() => send.mutate({ flow: step.flow, address: step.email })}
           />
-          <Button label="Cancel" variant="secondary" onPress={() => setStep(null)} />
+          <Button label="Cancel" variant="secondary" onPress={cancel} />
         </View>
       ) : null}
 

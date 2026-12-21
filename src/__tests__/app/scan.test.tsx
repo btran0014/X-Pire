@@ -5,7 +5,7 @@
 import { describe, expect, jest } from '@jest/globals';
 
 import type { ScanResult, ScannedItem } from '@/features/scan/api';
-import { inDays, today } from '@/test-utils/fixtures';
+import { inDays, item, today } from '@/test-utils/fixtures';
 import { appTest, fakeBackend, fireEvent, renderApp, screen } from '@/test-utils/render-app';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories can't use import
@@ -101,6 +101,22 @@ describe('Scan a receipt', () => {
     const insert = fakeBackend().calls.find((c) => c.name === 'items.insert');
     const rows = (insert?.args as { payload: Record<string, unknown>[] }).payload;
     expect(rows.map((r) => r.name)).toEqual(['Milk']);
+  });
+
+  appTest('a printed barcode names the product once, then the name is the user’s', async () => {
+    const barcode = '0049000028911';
+    fakeBackend().seedItems([
+      item('Diet Coke', 5, { barcode, brand: 'Coca-Cola', status: 'consumed' }),
+    ]);
+    receiptReturns({ items: [line('DT COKE', 90, { barcode })] });
+    await scanFromLibrary();
+    expect(await screen.findByDisplayValue('Coca-Cola Diet Coke')).toBeOnTheScreen();
+
+    await fireEvent.changeText(screen.getByLabelText('Item name'), 'Party drinks');
+    // The list unmounts a card that scrolls away and mounts it again on the way back.
+    const list = screen.getByTestId('review-list');
+    const { data } = list.props as { data: unknown[] };
+    expect(data).toEqual([expect.objectContaining({ name: 'Party drinks', productApplied: true })]);
   });
 
   appTest('says so when the photo is not a receipt', async () => {

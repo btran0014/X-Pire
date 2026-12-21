@@ -1,17 +1,7 @@
 import { todayIso } from '@/lib/dates';
-import { supabase } from '@/lib/supabase';
 
-import type { Item } from '../items/types';
+import { fetchAllItems } from './all-items';
 import { itemsToCsv } from './csv';
-
-export async function fetchAllItems(): Promise<Item[]> {
-  const { data, error } = await supabase
-    .from('items')
-    .select('*')
-    .order('created_at', { ascending: true });
-  if (error) throw error;
-  return data;
-}
 
 /** Web preview: download the CSV through the browser. */
 export async function exportItemsCsv(): Promise<number> {

@@ -13,7 +13,8 @@ import { parseReceipt, ScanError } from '@/features/scan/api';
 import { PermissionDeniedError, pickReceiptPhoto, shrinkForUpload } from '@/features/scan/image';
 import { scanKey } from '@/features/scan/review';
 import { useTheme } from '@/hooks/use-theme';
-import { todayIso } from '@/lib/dates';
+import { useToday } from '@/hooks/use-today';
+import type { IsoDate } from '@/lib/dates';
 
 type Status =
   | { step: 'idle' }
@@ -24,7 +25,11 @@ type Status =
 export default function ScanScreen() {
   const theme = useTheme();
   const queryClient = useQueryClient();
-  const [purchasedOn, setPurchasedOn] = useState(todayIso);
+  // Today until the user picks another day. This tab stays open for days at a time, so the
+  // default has to move on with the date.
+  const today = useToday();
+  const [pickedDate, setPickedDate] = useState<IsoDate | null>(null);
+  const purchasedOn = pickedDate ?? today;
   const [status, setStatus] = useState<Status>({ step: 'idle' });
   const busy = status.step === 'working';
 
@@ -67,7 +72,7 @@ export default function ScanScreen() {
         body="Lay the receipt flat in good light and fit all the item lines in the frame. Long receipts: scan them in two parts."
       />
 
-      <DateField label="Bought on" value={purchasedOn} onChange={setPurchasedOn} />
+      <DateField label="Bought on" value={purchasedOn} onChange={setPickedDate} />
 
       <View style={styles.actions}>
         <Button
