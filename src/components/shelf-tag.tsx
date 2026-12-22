@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Radius } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useToday } from '@/hooks/use-today';
 import type { IsoDate } from '@/lib/dates';
 import { tagFace } from '@/lib/tag-face';
 
@@ -20,7 +21,7 @@ type ShelfTagProps = {
  */
 export function ShelfTag({ expiresOn, notchColor, compact }: ShelfTagProps) {
   const theme = useTheme();
-  const face = tagFace(expiresOn);
+  const face = tagFace(expiresOn, useToday());
   const fill = {
     expired: theme.tagExpired,
     soon: theme.tagSoon,

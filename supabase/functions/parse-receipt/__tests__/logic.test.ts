@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import {
   addDays,
+  bestShelfLife,
   geminiRequestBody,
   geminiText,
   MAX_IMAGE_BASE64_CHARS,
@@ -309,5 +310,27 @@ describe('toSuggestion', () => {
       expirySource: 'manual',
       note: 'Use the use-by date on the package.',
     });
+  });
+});
+
+describe('bestShelfLife', () => {
+  const food = (name: string, min_days: number | null) => ({
+    name,
+    subtitle: null,
+    min_days,
+    max_days: min_days,
+    tips: null,
+  });
+
+  it('prefers a row with a date, but only for the same food', () => {
+    const [plain, lactoseFree] = [food('Milk', null), food('Milk', 7)];
+    expect(bestShelfLife([plain, lactoseFree])).toBe(lactoseFree);
+
+    const bananas = food('Bananas', null);
+    expect(bestShelfLife([bananas, food('Muffin', 3)])).toBe(bananas);
+  });
+
+  it('is null when nothing matched', () => {
+    expect(bestShelfLife([])).toBeNull();
   });
 });

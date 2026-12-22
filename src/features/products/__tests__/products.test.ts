@@ -1,6 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { gs1CheckDigit, hasValidCheckDigit, normalizeBarcode } from '../barcode';
+import {
+  expandUpcE,
+  gs1CheckDigit,
+  hasValidCheckDigit,
+  normalizeBarcode,
+  scannedBarcode,
+} from '../barcode';
 import { FOOD_EMOJI as SERVER_FOOD_EMOJI } from '../../../../supabase/functions/parse-receipt/logic';
 import { cleanEmoji, DEFAULT_EMOJI, emojiFor, FOOD_EMOJI, foodEmoji, pickEmoji } from '../emoji';
 import { cleanBrand, makeThrottle, productItemName, toProduct } from '../openfoodfacts';
@@ -19,6 +25,18 @@ describe('barcodes', () => {
     expect(normalizeBarcode('301762042200')).toBe('3017620422003'); // EAN-13 printed without check digit
   });
 
+  it('expands the short UPC-E barcodes on small packs', () => {
+    expect(expandUpcE('04252614')).toBe('042100005264');
+    expect(expandUpcE('01234531')).toBe('012300000451');
+    expect(expandUpcE('01234543')).toBe('012340000053');
+    expect(expandUpcE('01234565')).toBe('012345000065');
+    expect(expandUpcE('21234565')).toBeNull(); // UPC-E starts with 0 or 1
+    expect(scannedBarcode({ type: 'upc_e', data: '04252614' })).toBe('0042100005264');
+    expect(scannedBarcode({ type: 'upc_e', data: '04252615' })).toBeNull(); // misread
+    expect(scannedBarcode({ type: 'ean13', data: '3017620422003' })).toBe('3017620422003');
+    expect(scannedBarcode({ type: 'qr', data: 'https://example.com' })).toBeNull();
+  });
+
   it('rejects junk and wrong check digits', () => {
     expect(normalizeBarcode('3017620422004')).toBeNull();
     expect(normalizeBarcode('12345')).toBeNull();
@@ -34,6 +52,10 @@ describe('Open Food Facts normalization', () => {
     expect(cleanBrand(['xx:hy-vee-inc'])).toBe('Hy Vee Inc');
     expect(cleanBrand(['chobani'])).toBe('Chobani');
     expect(cleanBrand('McCain')).toBe('McCain');
+    expect(cleanBrand("kellogg's")).toBe("Kellogg's");
+    expect(cleanBrand('nestlé')).toBe('Nestlé');
+    expect(cleanBrand('ben & jerry’s')).toBe('Ben & Jerry’s');
+    expect(cleanBrand('coca-cola')).toBe('Coca-Cola');
     expect(cleanBrand(undefined)).toBeNull();
   });
 
@@ -103,6 +125,12 @@ describe('emoji', () => {
     ['Chocolate milk', '🥛'],
     ['Organic herbal chamomile tea', '🍵'],
     ['Ginger ale', '🥤'],
+    ['Green onions, 1 bunch', '🧅'],
+    ['Toasted almonds', '🥜'],
+    ['Hamburger buns', '🍞'],
+    ['Dinner rolls', '🍞'],
+    ['Rolled oats', '🥣'],
+    ['Spinach wraps', '🫓'],
     ['Mystery item', DEFAULT_EMOJI],
   ])('%s -> %s', (name, emoji) => {
     expect(emojiFor(name)).toBe(emoji);

@@ -26,6 +26,8 @@ export type ReviewRow = {
   packaged: boolean | null;
   /** The photo was found by name, not by barcode, so it might be the wrong product. */
   photoGuess: boolean;
+  /** The barcode's product has been applied (or picked), so it isn't looked up and applied again. */
+  productApplied: boolean;
 };
 
 /** Rows the AI was this unsure about (or flagged with a doubt) start unticked. */
@@ -51,6 +53,7 @@ export function toReviewRows(result: ScanResult): ReviewRow[] {
     doubt: item.doubt ?? null,
     packaged: item.packaged ?? null,
     photoGuess: false,
+    productApplied: false,
   }));
 }
 
@@ -108,11 +111,15 @@ export function rowsToItems(
  * Changes to apply when the user picks (or a printed barcode resolves to) an exact product.
  * A product with no name (barcode unknown to Open Food Facts) only records the barcode.
  */
-export function productChanges(
-  product: Product,
-): Pick<ReviewRow, 'barcode' | 'imageUrl' | 'brand' | 'photoGuess'> & { name?: string } {
+export function productChanges(product: Product): Pick<
+  ReviewRow,
+  'barcode' | 'imageUrl' | 'brand' | 'photoGuess' | 'productApplied'
+> & {
+  name?: string;
+} {
   return {
     photoGuess: false,
+    productApplied: true,
     barcode: product.barcode,
     imageUrl: product.imageUrl,
     brand: product.brand,

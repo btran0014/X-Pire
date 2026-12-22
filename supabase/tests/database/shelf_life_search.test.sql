@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(7);
+select plan(11);
 
 insert into public.shelf_life (source_id, name, subtitle, keywords, storage, min_days, max_days)
 values
@@ -52,12 +52,35 @@ select is(
   'search ignores case'
 );
 
--- Known gap (see tests/integration/receipts.test.ts): multi-word names only match when the
--- whole phrase appears, so "fresh zzmilk" finds nothing even though zzmilk is a keyword.
+-- Receipt lines are named like "Baby spinach" or "2% milk, 1 gallon".
 select is(
-  (select count(*)::int from public.search_shelf_life('fresh zzmilk')),
+  (select name from public.search_shelf_life('Fresh zzmilks (2%), 1 gallon') limit 1),
+  'Zzmilk',
+  'a longer name finds the food in it, ignoring sizes and plurals'
+);
+
+select is(
+  (select count(*)::int from public.search_shelf_life('zzmilk zzcandy')),
   0,
-  'multi-word names do not match single keywords yet'
+  'the last word is the food itself, so other words alone do not match'
+);
+
+select is(
+  (select name from public.search_shelf_life('Organic bananas', 'pantry') limit 1),
+  'Bananas',
+  'the food itself comes before foods that only mention it'
+);
+
+select is(
+  (select count(*)::int from public.search_shelf_life('Baby spinach', 'fridge', 1)),
+  1,
+  'max_results also caps matches by word'
+);
+
+select is(
+  (select count(*)::int from public.search_shelf_life(' , ')),
+  0,
+  'a search without words returns nothing'
 );
 
 select * from finish();

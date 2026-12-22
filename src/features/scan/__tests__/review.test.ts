@@ -172,6 +172,7 @@ describe('productChanges', () => {
       brand: 'Chobani',
       imageUrl: 'https://images.openfoodfacts.org/x.jpg',
       photoGuess: false,
+      productApplied: true,
     });
   });
 

@@ -10,7 +10,8 @@ the git tag [`flutter-final`](../../tree/flutter-final). Design notes and histor
 
 ## Features
 
-- **Fridge list** grouped into Expired / Expiring soon / Fresh, with storage filters and quick +/− quantity.
+- **Fridge list** grouped into Expired / Expiring soon / Fresh, with storage filters. Select several items
+  to use up, throw out or delete them together.
 - **Receipt scanning:** photo → Google Gemini reads the items, brands, sizes and printed barcodes → USDA
   FoodKeeper fills in shelf life when the AI isn't sure → review and add everything in one tap.
 - **Exact products and photos** from Open Food Facts: scan a product barcode, or search by name; every other

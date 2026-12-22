@@ -61,10 +61,7 @@ describe('parse-receipt', () => {
     expect(gemini.requests[0].apiKey).toBe('fake-key-for-local-tests');
   });
 
-  // Known gap: search_shelf_life matches the whole name, so a multi-word name like
-  // "Baby spinach" finds nothing even though "spinach" is a FoodKeeper keyword. This test
-  // passes while the gap exists and will fail (as a reminder to flip it) once it's fixed.
-  it.failing('finds FoodKeeper dates for multi-word names like "Baby spinach"', async () => {
+  it('finds FoodKeeper dates for multi-word names like "Baby spinach"', async () => {
     const result = await scan('long-names');
     expect(result.items[0].expirySource).toBe('foodkeeper');
   });

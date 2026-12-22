@@ -71,8 +71,11 @@ export async function confirmSignInCode(email: string, code: string): Promise<vo
   if (error) throw friendly(error);
 }
 
-/** Signs out; the app then starts a fresh guest account on this phone. */
+/**
+ * Signs out on this phone only (Supabase's default would sign out the user's other phones too);
+ * the app then starts a fresh guest account here.
+ */
 export async function signOut(): Promise<void> {
-  const { error } = await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) throw friendly(error);
 }

@@ -7,6 +7,7 @@ import { ShelfTag } from '@/components/shelf-tag';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useToday } from '@/hooks/use-today';
 import { tagFace } from '@/lib/tag-face';
 
 import { EXPIRY_SOURCE_LABELS, STORAGE_LABELS, type Item } from './types';
@@ -33,6 +34,7 @@ export function ItemRow({
   onStartSelecting,
 }: ItemRowProps) {
   const theme = useTheme();
+  const today = useToday();
   const meta = [
     EXPIRY_SOURCE_LABELS[item.expiry_source],
     showStorage ? STORAGE_LABELS[item.storage] : null,
@@ -40,7 +42,7 @@ export function ItemRow({
     .filter(Boolean)
     .join(' · ');
 
-  const label = `${item.name}${item.quantity > 1 ? `, ${item.quantity} of them` : ''}, ${tagFace(item.expires_on).spoken}. ${meta}`;
+  const label = `${item.name}${item.quantity > 1 ? `, ${item.quantity} of them` : ''}, ${tagFace(item.expires_on, today).spoken}. ${meta}`;
 
   return (
     <Pressable

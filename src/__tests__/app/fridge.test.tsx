@@ -2,9 +2,11 @@
  * Fridge tab, rendered as the whole app (router, auth gate, data hooks) on a fake backend.
  */
 import { describe, expect, jest } from '@jest/globals';
+import { AppState, BackHandler, type AppStateStatus } from 'react-native';
 
 import { item } from '@/test-utils/fixtures';
 import {
+  act,
   appTest,
   fakeBackend,
   fireEvent,
@@ -70,6 +72,61 @@ describe('Fridge', () => {
     await fireEvent.press(retry);
 
     expect(await screen.findByText('Milk', {}, { timeout: 5000 })).toBeOnTheScreen();
+  });
+
+  appTest('Android back leaves select mode, but only on the Fridge tab', async () => {
+    const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
+    const spy = jest
+      .spyOn(BackHandler, 'addEventListener')
+      .mockImplementation((_event, handler) => {
+        handlers.push(handler);
+        return { remove: () => void handlers.splice(handlers.indexOf(handler), 1) };
+      });
+    // Android asks the newest handler first and stops at the first one that says it's done.
+    const pressBack = () =>
+      act(async () => void [...handlers].reverse().some((handler) => handler({} as never)));
+
+    fakeBackend().seedItems([item('Milk', 5)]);
+    await renderApp();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Select' }));
+    expect(await screen.findByText('Tap items to select them')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByLabelText(/Settings/));
+    await screen.findByText('Guest account');
+    await pressBack();
+    await fireEvent.press(screen.getAllByLabelText(/Fridge/)[0]!);
+    expect(await screen.findByText('Tap items to select them')).toBeOnTheScreen();
+
+    await pressBack();
+    expect(await screen.findByText('1 item · 1 needs you this week')).toBeOnTheScreen();
+    spy.mockRestore();
+  });
+
+  appTest('refreshes when the app is reopened, without the pull-to-refresh spinner', async () => {
+    const listeners = new Set<(state: AppStateStatus) => void>();
+    // Not jest.spyOn: this is already a mock, and restoring that would leave it doing nothing.
+    const original = AppState.addEventListener;
+    AppState.addEventListener = ((_type: string, listener: (state: AppStateStatus) => void) => {
+      listeners.add(listener);
+      return { remove: () => listeners.delete(listener) };
+    }) as never;
+    const setAppState = (state: AppStateStatus) =>
+      act(async () => listeners.forEach((listener) => listener(state)));
+
+    fakeBackend().seedItems([item('Milk', 5)]);
+    await renderApp();
+    await screen.findByText('Milk');
+
+    // Added from another phone while this one was in a pocket for a minute.
+    await setAppState('background');
+    fakeBackend().seedItems([item('Eggs', 12)]);
+    const now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 60_000);
+    await setAppState('active');
+
+    expect(await screen.findByText('Eggs')).toBeOnTheScreen();
+    clock.mockRestore();
+    AppState.addEventListener = original;
   });
 
   appTest('shows why sign-in failed and offers to try again', async () => {

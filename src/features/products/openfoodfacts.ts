@@ -44,7 +44,9 @@ export function cleanBrand(brands: unknown): string | null {
   if (!/^[a-z]{2}:/.test(raw)) {
     // Search results sometimes come back all lowercase ("chobani"); capitalise those.
     const cased =
-      raw === raw.toLowerCase() ? raw.replace(/\b\p{L}/gu, (c) => c.toUpperCase()) : raw;
+      raw === raw.toLowerCase()
+        ? raw.replace(/(?<![\p{L}\p{N}'’])\p{L}/gu, (c) => c.toUpperCase())
+        : raw;
     return cased.slice(0, 100);
   }
   return raw

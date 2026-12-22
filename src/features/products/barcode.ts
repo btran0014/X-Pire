@@ -37,3 +37,28 @@ export function normalizeBarcode(raw: string | null | undefined): string | null 
   }
   return null;
 }
+
+/**
+ * The full UPC-A for a UPC-E, the short barcode on small packs such as drink cans. Its check
+ * digit belongs to the full number, so read as an 8-digit EAN it looks wrong and is rejected.
+ */
+export function expandUpcE(raw: string): string | null {
+  const match = /^([01])(\d{5})(\d)(\d)$/.exec(raw.trim());
+  if (!match) return null;
+  const [, system, d, last, check] = match as unknown as [string, string, string, string, string];
+  const body =
+    last <= '2'
+      ? `${d.slice(0, 2)}${last}0000${d.slice(2)}`
+      : last === '3'
+        ? `${d.slice(0, 3)}00000${d.slice(3)}`
+        : last === '4'
+          ? `${d.slice(0, 4)}00000${d.slice(4)}`
+          : `${d}0000${last}`;
+  const full = `${system}${body}${check}`;
+  return hasValidCheckDigit(full) ? full : null;
+}
+
+/** The product barcode in a camera scan, or null if it isn't one (a QR code, a misread). */
+export function scannedBarcode(scan: { type: string; data: string }): string | null {
+  return normalizeBarcode(scan.type === 'upc_e' ? expandUpcE(scan.data) : scan.data);
+}

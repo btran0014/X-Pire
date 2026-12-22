@@ -20,8 +20,9 @@ type ItemAvatarProps = {
 /** The product's photo on a white tile, or its food emoji when there is no photo. */
 export function ItemAvatar({ name, imageUrl, emoji, size = 52, style }: ItemAvatarProps) {
   const theme = useTheme();
-  const [failed, setFailed] = useState(false);
-  const showImage = !!imageUrl && imageUrl.startsWith(OFF_IMAGE_PREFIX) && !failed;
+  // The photo that wouldn't load, so a different one (after changing product) still gets a try.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const showImage = !!imageUrl && imageUrl.startsWith(OFF_IMAGE_PREFIX) && imageUrl !== failedUrl;
   const glyph = pickEmoji(name, emoji);
   const box = { width: size, height: size, borderRadius: Radius.tag };
 
@@ -42,7 +43,7 @@ export function ItemAvatar({ name, imageUrl, emoji, size = 52, style }: ItemAvat
           contentFit="contain"
           cachePolicy="memory-disk"
           transition={150}
-          onError={() => setFailed(true)}
+          onError={() => setFailedUrl(imageUrl)}
         />
       ) : (
         <ThemedText style={{ fontSize: size * 0.5, lineHeight: size * 0.66 }}>{glyph}</ThemedText>

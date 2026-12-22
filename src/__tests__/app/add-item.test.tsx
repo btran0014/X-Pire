@@ -43,7 +43,7 @@ describe('Add item', () => {
     await fireEvent.press(screen.getByRole('button', { name: /Add to fridge/ }));
 
     // Back on the fridge with the new item.
-    expect(await screen.findByText('1 item · 1 need you this week')).toBeOnTheScreen();
+    expect(await screen.findByText('1 item · 1 needs you this week')).toBeOnTheScreen();
     const insert = fakeBackend().calls.find((c) => c.name === 'items.insert');
     expect(insert?.args).toMatchObject({
       payload: {

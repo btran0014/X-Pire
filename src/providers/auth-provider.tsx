@@ -82,13 +82,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [attempt]);
 
   // Different user (sign in / sign out / delete): drop everything cached for the previous one.
+  // While signed out no screen is mounted, so the cache can simply be emptied. Signing in to
+  // another account swaps users with the screens still up: those need resetting, because after
+  // clear() they would keep showing the previous user's items.
   const queryClient = useQueryClient();
   const userId = state.status === 'signedIn' ? state.session.user.id : null;
   const lastUserId = useRef<string | null>(null);
   useEffect(() => {
-    if (!userId) return;
-    if (lastUserId.current && lastUserId.current !== userId) queryClient.clear();
+    const previous = lastUserId.current;
     lastUserId.current = userId;
+    if (!previous || previous === userId) return;
+    if (!userId) {
+      queryClient.clear();
+      return;
+    }
+    queryClient.removeQueries({ type: 'inactive' });
+    void queryClient.resetQueries();
   }, [userId, queryClient]);
 
   const retry = useCallback(() => {

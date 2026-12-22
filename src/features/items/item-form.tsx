@@ -124,8 +124,9 @@ export function ItemForm({
 
   const choose = (entry: ShelfLife) => {
     setPicked({ source_id: entry.source_id, name: entry.name, subtitle: entry.subtitle });
-    // Keep an exact product's name; otherwise use the USDA name.
-    if (!product.barcode) setValue('name', shelfLifeDisplayName(entry), { shouldValidate: true });
+    // Keep an exact product's name; otherwise (or if only its barcode is known) use the USDA name.
+    const exactProduct = product.barcode && (product.brand || product.imageUrl);
+    if (!exactProduct) setValue('name', shelfLifeDisplayName(entry), { shouldValidate: true });
     setValue('expirySource', 'foodkeeper');
     setShowSuggestions(false);
   };
@@ -362,7 +363,11 @@ export function ItemForm({
               if (!dateSet) setDateMissing(true);
               // Validate everything in one tap, but only save once the date is real.
               void handleSubmit((values) => {
-                if (dateSet) onSubmit(values, product);
+                if (!dateSet) return;
+                // A USDA match without a date ("see the package") didn't supply this one.
+                const notFromUsda =
+                  values.expirySource === 'foodkeeper' && picked && !suggestedDate;
+                onSubmit(notFromUsda ? { ...values, expirySource: 'manual' } : values, product);
               })();
             }}
           />
