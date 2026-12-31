@@ -18,5 +18,5 @@ name: Delete an item, cancelling once first
 - tapOn: '.*Delete'
 - tapOn: 'DELETE|Delete'
 - extendedWaitUntil:
-    visible: 'Nothing on the shelf'
+    visible: 'Your fridge is empty'
     timeout: 10000

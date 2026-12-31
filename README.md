@@ -5,6 +5,7 @@ reminded before food goes bad.
 
 Built with Expo (React Native + TypeScript) and Supabase. The previous Flutter + Firebase app is preserved at
 the git tag [`flutter-final`](../../tree/flutter-final). Design notes and history: [docs/redesign-plan.md](docs/redesign-plan.md).
+How the interface is built and how to add to it: [docs/ui-guide.md](docs/ui-guide.md).
 
 ## Authors: Ali, Tim, Brian, Sharav
 

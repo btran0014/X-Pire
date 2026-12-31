@@ -1,15 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Message } from '@/components/message';
+import { Space } from '@/constants/theme';
 import { formToItem, itemToForm, itemToProduct } from '@/features/items/form-schema';
 import { useDeleteItem, useItem, useUpdateItem } from '@/features/items/hooks';
 import { ItemForm } from '@/features/items/item-form';
 import type { ItemStatus } from '@/features/items/types';
-import { useTheme } from '@/hooks/use-theme';
 import { confirm } from '@/lib/confirm';
 import { describeError } from '@/lib/errors';
 
@@ -17,27 +15,16 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 export default function EditItemScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const theme = useTheme();
   const item = useItem(id);
   const update = useUpdateItem();
   const remove = useDeleteItem();
 
-  if (item.isPending) {
-    return (
-      <ThemedView style={styles.center}>
-        <ActivityIndicator color={theme.tint} />
-      </ThemedView>
-    );
-  }
-
+  if (item.isPending) return <Message busyLabel="Loading item" />;
   if (!item.data) {
     return (
-      <ThemedView style={styles.center}>
-        <ThemedText>
-          {item.isError ? "Couldn't load this item." : 'This item no longer exists.'}
-        </ThemedText>
-        <Button label="Back to fridge" variant="secondary" onPress={close} />
-      </ThemedView>
+      <Message title={item.isError ? "Couldn't load this item." : 'This item no longer exists.'}>
+        <Button label="Back to fridge" onPress={close} />
+      </Message>
     );
   }
 
@@ -71,57 +58,36 @@ export default function EditItemScreen() {
           { onSuccess: close },
         )
       }
-      footer={
-        <View style={styles.footer}>
-          <View style={styles.row}>
-            <View style={styles.flex}>
-              <Button
-                label="Used it up"
-                icon="check"
-                variant="secondary"
-                disabled={busy}
-                onPress={() => setStatus('consumed')}
-              />
-            </View>
-            <View style={styles.flex}>
-              <Button
-                label="Threw out"
-                icon="trash-can-outline"
-                variant="secondary"
-                disabled={busy}
-                onPress={() => setStatus('discarded')}
-              />
-            </View>
-          </View>
+      doorActions={
+        <View style={styles.row}>
           <Button
-            label="Delete"
-            icon="delete-outline"
-            variant="danger"
+            label="Used it up"
+            icon="check"
+            grow
             disabled={busy}
-            onPress={onDelete}
+            onPress={() => setStatus('consumed')}
+          />
+          <Button
+            label="Threw out"
+            icon="trash-can-outline"
+            variant="secondary"
+            grow
+            disabled={busy}
+            onPress={() => setStatus('discarded')}
           />
         </View>
+      }
+      footer={
+        <Button label="Delete" variant="danger" disabled={busy} onPress={() => void onDelete()} />
       }
     />
   );
 }
 
 const styles = StyleSheet.create({
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.three,
-    padding: Spacing.four,
-  },
-  footer: {
-    gap: Spacing.three,
-  },
   row: {
     flexDirection: 'row',
-    gap: Spacing.three,
-  },
-  flex: {
-    flex: 1,
+    flexWrap: 'wrap',
+    gap: Space.s,
   },
 });

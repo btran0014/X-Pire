@@ -8,12 +8,15 @@
     "scheme": "xpire",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/icon.png"
+      "icon": {
+        "light": "./assets/images/icon.png",
+        "dark": "./assets/images/icon-dark.png"
+      }
     },
     "android": {
       "package": "com.xpire.app",
       "adaptiveIcon": {
-        "backgroundColor": "#1E1D23",
+        "backgroundColor": "#A6D8BD",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
@@ -31,9 +34,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#1E1D23",
+          "backgroundColor": "#A6D8BD",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200
+          "imageWidth": 160,
+          "dark": {
+            "backgroundColor": "#0E3529",
+            "image": "./assets/images/splash-icon-dark.png"
+          }
         }
       ],
       "@react-native-community/datetimepicker",

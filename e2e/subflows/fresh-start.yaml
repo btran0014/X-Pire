@@ -6,5 +6,5 @@ appId: com.xpire.app
     clearState: true
 - runFlow: dismiss-anr.yaml
 - extendedWaitUntil:
-    visible: 'Nothing on the shelf'
+    visible: 'Your fridge is empty'
     timeout: 30000

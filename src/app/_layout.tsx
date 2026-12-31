@@ -1,24 +1,19 @@
-import {
-  BarlowCondensed_600SemiBold,
-  BarlowCondensed_700Bold,
-  BarlowCondensed_800ExtraBold,
-  useFonts,
-} from '@expo-google-fonts/barlow-condensed';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
+import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { AppState, Platform, useColorScheme } from 'react-native';
 
 import { AuthGate } from '@/components/auth-gate';
-import { Colors, DisplayFonts } from '@/constants/theme';
+import { Colors, DisplayFont } from '@/constants/theme';
 import { ReminderSync } from '@/features/reminders/reminder-sync';
 import { AuthProvider } from '@/providers/auth-provider';
 
 void SplashScreen.preventAutoHideAsync();
 
-/** Navigation chrome (headers, backgrounds) in the Shelf Tag palette. */
+/** Navigation chrome (headers, backgrounds) in the app's colours. */
 function navigationTheme(scheme: 'light' | 'dark'): Theme {
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const c = Colors[scheme];
@@ -26,12 +21,12 @@ function navigationTheme(scheme: 'light' | 'dark'): Theme {
     ...base,
     colors: {
       ...base.colors,
-      primary: c.tint,
-      background: c.background,
-      card: c.backgroundElement,
+      primary: c.onDoor,
+      background: c.door,
+      card: c.door,
       text: c.text,
       border: c.line,
-      notification: c.tagExpired,
+      notification: c.danger,
     },
   };
 }
@@ -39,9 +34,7 @@ function navigationTheme(scheme: 'light' | 'dark'): Theme {
 export default function RootLayout() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const [fontsLoaded, fontError] = useFonts({
-    BarlowCondensed_600SemiBold,
-    BarlowCondensed_700Bold,
-    BarlowCondensed_800ExtraBold,
+    [DisplayFont]: require('@/assets/fonts/Caprasimo-Regular.ttf'),
   });
   const [queryClient] = useState(
     () =>
@@ -63,7 +56,7 @@ export default function RootLayout() {
     return () => subscription.remove();
   }, []);
 
-  // Keep the splash up until the label typeface is ready (or failed: the system font then stands in).
+  // Keep the splash up until the title typeface is ready (or failed: the system font then stands in).
   const ready = fontsLoaded || !!fontError;
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
@@ -80,11 +73,16 @@ export default function RootLayout() {
             <ReminderSync />
             <Stack
               screenOptions={{
-                headerTitleStyle: { fontFamily: DisplayFonts.bold, fontSize: 22, color: c.text },
-                headerTintColor: c.tint,
+                headerTitleStyle: {
+                  fontFamily: DisplayFont,
+                  fontWeight: 'normal',
+                  fontSize: 22,
+                  color: c.onDoor,
+                },
+                headerTintColor: c.onDoor,
                 headerShadowVisible: false,
-                headerStyle: { backgroundColor: c.backgroundElement },
-                contentStyle: { backgroundColor: c.background },
+                headerStyle: { backgroundColor: c.door },
+                contentStyle: { backgroundColor: c.door },
               }}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen

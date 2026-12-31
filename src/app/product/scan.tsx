@@ -1,15 +1,15 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
-import { ItemAvatar } from '@/components/item-avatar';
+import { Dish } from '@/components/dish';
+import { Message, Notice } from '@/components/message';
 import { OffCredit } from '@/components/off-credit';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Radius, Spacing } from '@/constants/theme';
+import { AppText } from '@/components/text';
+import { Radius, Size, Space } from '@/constants/theme';
 import { scannedBarcode } from '@/features/products/barcode';
 import { lookupBarcode } from '@/features/products/lookup';
 import {
@@ -62,31 +62,20 @@ export default function ScanBarcodeScreen() {
   };
 
   if (Platform.OS === 'web') {
-    return (
-      <Centered>
-        <ThemedText>Barcode scanning works in the phone app.</ThemedText>
-      </Centered>
-    );
+    return <Message body="Barcode scanning works in the phone app." />;
   }
-  if (!permission) {
-    return (
-      <Centered>
-        <ActivityIndicator color={theme.tint} />
-      </Centered>
-    );
-  }
+  if (!permission) return <Message busyLabel="Checking camera permission" />;
   if (!permission.granted) {
     return (
-      <Centered>
-        <ThemedText style={styles.center}>
-          X-Pire needs the camera to scan product barcodes.
-        </ThemedText>
+      <Message
+        title="Camera needed"
+        body="X-Pire uses the camera to read product barcodes. Nothing is recorded.">
         <Button
           label="Allow camera"
           icon="camera-outline"
           onPress={() => void requestPermission()}
         />
-      </Centered>
+      </Message>
     );
   }
 
@@ -99,88 +88,84 @@ export default function ScanBarcodeScreen() {
         onBarcodeScanned={state.step === 'scanning' ? (r) => void onScanned(r) : undefined}
       />
       <View pointerEvents="none" style={styles.frameWrap}>
-        <View style={[styles.frame, { borderColor: theme.tint }]} />
+        <View style={[styles.frame, { borderColor: theme.dish }]} />
       </View>
-      <SafeAreaView edges={['bottom']} style={styles.sheetWrap}>
-        <ThemedView type="backgroundElement" style={styles.sheet}>
+      <SafeAreaView
+        edges={['bottom']}
+        style={[styles.sheet, { backgroundColor: theme.sheet }]}
+        accessibilityLiveRegion="polite">
+        <View style={styles.sheetContent}>
           {state.step === 'scanning' ? (
-            <ThemedText style={styles.center}>
+            <AppText variant="bodyStrong" center>
               Point the camera at the product’s barcode.
-            </ThemedText>
+            </AppText>
           ) : null}
           {state.step === 'looking' ? (
-            <View style={styles.row}>
-              <ActivityIndicator color={theme.tint} />
-              <ThemedText>Looking up {state.barcode}…</ThemedText>
-            </View>
+            <Notice tone="busy">{`Looking up ${state.barcode}…`}</Notice>
           ) : null}
           {state.step === 'found' ? (
             <>
-              <View style={styles.row}>
-                <ItemAvatar name={state.product.name} imageUrl={state.product.imageUrl} size={56} />
+              <View style={styles.found}>
+                <Dish name={state.product.name} imageUrl={state.product.imageUrl} size={76} />
                 <View style={styles.flex}>
-                  <ThemedText type="smallBold">{productItemName(state.product)}</ThemedText>
+                  <AppText variant="bodyStrong">{productItemName(state.product)}</AppText>
                   {state.product.size ? (
-                    <ThemedText type="small" themeColor="textSecondary">
+                    <AppText variant="detail" color="textSecondary">
                       {state.product.size}
-                    </ThemedText>
+                    </AppText>
                   ) : null}
                 </View>
               </View>
-              <Button label="Use this product" icon="check" onPress={() => done(state.product)} />
-              <Button label="Scan again" variant="secondary" onPress={rescan} />
+              <View style={styles.actions}>
+                <Button
+                  label="Use this product"
+                  icon="check"
+                  grow
+                  onPress={() => done(state.product)}
+                />
+                <Button label="Scan again" variant="secondary" grow onPress={rescan} />
+              </View>
               <OffCredit />
             </>
           ) : null}
           {state.step === 'missing' ? (
             <>
-              <ThemedText style={styles.center}>
-                Open Food Facts doesn’t know barcode {state.barcode} yet.
-              </ThemedText>
-              <Button
-                label="Keep the barcode anyway"
-                variant="secondary"
-                onPress={() =>
-                  done({
-                    barcode: state.barcode,
-                    name: '',
-                    brand: null,
-                    size: null,
-                    imageUrl: null,
-                  })
-                }
-              />
-              <Button label="Scan again" onPress={rescan} />
+              <AppText center>Open Food Facts doesn’t know barcode {state.barcode} yet.</AppText>
+              <View style={styles.actions}>
+                <Button label="Scan again" grow onPress={rescan} />
+                <Button
+                  label="Keep the barcode anyway"
+                  variant="secondary"
+                  grow
+                  onPress={() =>
+                    done({
+                      barcode: state.barcode,
+                      name: '',
+                      brand: null,
+                      size: null,
+                      imageUrl: null,
+                    })
+                  }
+                />
+              </View>
             </>
           ) : null}
           {state.step === 'error' ? (
             <>
-              <ThemedText themeColor="danger" style={styles.center}>
-                {state.message}
-              </ThemedText>
+              <Notice tone="danger">{state.message}</Notice>
               <Button label="Try again" onPress={rescan} />
             </>
           ) : null}
-        </ThemedView>
+        </View>
       </SafeAreaView>
     </View>
   );
 }
 
-function Centered({ children }: { children: React.ReactNode }) {
-  return <ThemedView style={styles.centered}>{children}</ThemedView>;
-}
-
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  centered: {
+  flex: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.three,
-    padding: Spacing.four,
   },
-  center: { textAlign: 'center' },
   frameWrap: {
     ...StyleSheet.absoluteFill,
     alignItems: 'center',
@@ -188,25 +173,34 @@ const styles = StyleSheet.create({
   },
   frame: {
     width: '78%',
+    maxWidth: 420,
     aspectRatio: 1.8,
-    borderWidth: 3,
-    borderRadius: Radius.label,
+    borderWidth: 6,
+    borderRadius: Radius.sheet,
   },
-  sheetWrap: {
+  sheet: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
+    borderTopLeftRadius: Radius.sheet,
+    borderTopRightRadius: Radius.sheet,
   },
-  sheet: {
-    margin: Spacing.three,
-    padding: Spacing.three,
-    borderRadius: Radius.panel,
-    gap: Spacing.three,
+  sheetContent: {
+    width: '100%',
+    maxWidth: Size.maxContent,
+    alignSelf: 'center',
+    gap: Space.m,
+    padding: Space.xl,
   },
-  row: {
+  found: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.three,
+    gap: Space.l,
+  },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Space.s,
   },
 });

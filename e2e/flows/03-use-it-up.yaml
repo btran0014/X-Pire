@@ -8,5 +8,5 @@ name: Mark an item as used up
     element: '.*Used it up.*'
 - tapOn: '.*Used it up.*'
 - extendedWaitUntil:
-    visible: 'Nothing on the shelf'
+    visible: 'Your fridge is empty'
     timeout: 10000

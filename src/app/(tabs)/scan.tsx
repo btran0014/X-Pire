@@ -1,14 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { DateField } from '@/components/date-field';
-import { Panel } from '@/components/placeholder-card';
-import { Screen } from '@/components/screen';
-import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Icon, type IconName } from '@/components/icon';
+import { Notice } from '@/components/message';
+import { DoorHeader, Section, SheetScreen } from '@/components/screen';
+import { AppText } from '@/components/text';
+import { Space } from '@/constants/theme';
 import { parseReceipt, ScanError } from '@/features/scan/api';
 import { PermissionDeniedError, pickReceiptPhoto, shrinkForUpload } from '@/features/scan/image';
 import { scanKey } from '@/features/scan/review';
@@ -21,6 +22,12 @@ type Status =
   | { step: 'working'; label: string }
   | { step: 'error'; message: string }
   | { step: 'empty'; message: string };
+
+const TIPS: { icon: IconName; text: string }[] = [
+  { icon: 'lightbulb-on-outline', text: 'Lay the receipt flat, in good light.' },
+  { icon: 'crop-free', text: 'Fit all the item lines in the frame.' },
+  { icon: 'content-cut', text: 'Long receipt? Scan it in two parts.' },
+];
 
 export default function ScanScreen() {
   const theme = useTheme();
@@ -64,17 +71,16 @@ export default function ScanScreen() {
   };
 
   return (
-    <Screen
-      title="Scan"
-      subtitle="Photograph a grocery receipt. Every line comes back with a use-by tag.">
-      <Panel
-        title="Tips for a good scan"
-        body="Lay the receipt flat in good light and fit all the item lines in the frame. Long receipts: scan them in two parts."
-      />
-
+    <SheetScreen
+      header={<DoorHeader title="Scan" />}
+      door={
+        <AppText color="onDoor">
+          Photograph a grocery receipt. Its foods come back with suggested use-by dates to check.
+        </AppText>
+      }>
       <DateField label="Bought on" value={purchasedOn} onChange={setPickedDate} />
 
-      <View style={styles.actions}>
+      <View style={styles.group}>
         <Button
           label="Take photo"
           icon="camera-outline"
@@ -88,41 +94,36 @@ export default function ScanScreen() {
           disabled={busy}
           onPress={() => void scan('library')}
         />
+        {status.step === 'working' ? <Notice tone="busy">{status.label}</Notice> : null}
+        {status.step === 'error' ? <Notice tone="danger">{status.message}</Notice> : null}
+        {status.step === 'empty' ? <Notice>{status.message}</Notice> : null}
       </View>
 
-      {status.step === 'working' ? (
-        <View style={styles.status} accessibilityLiveRegion="polite">
-          <ActivityIndicator color={theme.tint} />
-          <ThemedText type="small" themeColor="textSecondary">
-            {status.label}
-          </ThemedText>
-        </View>
-      ) : null}
-      {status.step === 'error' ? (
-        <ThemedText themeColor="danger" accessibilityLiveRegion="polite">
-          {status.message}
-        </ThemedText>
-      ) : null}
-      {status.step === 'empty' ? (
-        <ThemedText themeColor="textSecondary" accessibilityLiveRegion="polite">
-          {status.message}
-        </ThemedText>
-      ) : null}
+      <Section title="For a good scan">
+        {TIPS.map((tip) => (
+          <View key={tip.icon} style={styles.tip}>
+            <Icon name={tip.icon} size={24} color={theme.text} />
+            <AppText style={styles.tipText}>{tip.text}</AppText>
+          </View>
+        ))}
+      </Section>
 
-      <ThemedText type="small" themeColor="textSecondary">
+      <AppText variant="detail" color="textSecondary">
         The photo is sent to Google Gemini to read it and is not stored.
-      </ThemedText>
-    </Screen>
+      </AppText>
+    </SheetScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  actions: {
-    gap: Spacing.three,
+  group: {
+    gap: Space.m,
   },
-  status: {
+  tip: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
+    gap: Space.m,
+  },
+  tipText: {
+    flex: 1,
   },
 });

@@ -19,10 +19,10 @@ import {
 jest.mock('@/lib/supabase', () => require('@/test-utils/fake-supabase').fakeSupabaseModule());
 
 describe('Fridge', () => {
-  appTest('signs in a new guest and shows the empty shelf', async () => {
+  appTest('signs in a new guest and shows an empty fridge', async () => {
     await renderApp();
 
-    expect(await screen.findByText('Nothing on the shelf')).toBeOnTheScreen();
+    expect(await screen.findByText('Your fridge is empty')).toBeOnTheScreen();
     expect(screen.getByText('Nothing tracked yet')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: /Add by hand/ })).toBeOnTheScreen();
     expect(fakeBackend().calls.map((c) => c.name)).toEqual(
@@ -30,7 +30,7 @@ describe('Fridge', () => {
     );
   });
 
-  appTest('lists items soonest first and counts what needs attention this week', async () => {
+  appTest('lists items soonest first and counts what to eat first', async () => {
     fakeBackend().seedItems([
       item('Yogurt', 20),
       item('Spinach', 2),
@@ -39,7 +39,7 @@ describe('Fridge', () => {
     ]);
     await renderApp();
 
-    expect(await screen.findByText('4 items · 2 need you this week')).toBeOnTheScreen();
+    expect(await screen.findByText('4 items, 2 to eat first')).toBeOnTheScreen();
     const names = screen
       .getAllByRole('button', { name: /Opens the item|,/ })
       .map((row) => row.props.accessibilityLabel as string)
@@ -48,7 +48,7 @@ describe('Fridge', () => {
     expect(names).toEqual(['Chicken thighs', 'Spinach', 'Yogurt', 'Frozen peas']);
   });
 
-  appTest('filters by storage aisle', async () => {
+  appTest('filters by where food is kept', async () => {
     fakeBackend().seedItems([item('Milk', 5), item('Ice cream', 60, { storage: 'freezer' })]);
     await renderApp();
     await screen.findByText('Milk');
@@ -98,7 +98,7 @@ describe('Fridge', () => {
     expect(await screen.findByText('Tap items to select them')).toBeOnTheScreen();
 
     await pressBack();
-    expect(await screen.findByText('1 item · 1 needs you this week')).toBeOnTheScreen();
+    expect(await screen.findByText('1 item, nothing urgent')).toBeOnTheScreen();
     spy.mockRestore();
   });
 
@@ -138,6 +138,6 @@ describe('Fridge', () => {
 
     fakeBackend().signInError = null;
     await fireEvent.press(screen.getByRole('button', { name: /Try again/ }));
-    expect(await screen.findByText('Nothing on the shelf')).toBeOnTheScreen();
+    expect(await screen.findByText('Your fridge is empty')).toBeOnTheScreen();
   });
 });

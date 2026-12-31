@@ -1,145 +1,56 @@
-import { router } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
-
-import { Icon } from '@/components/icon';
-import { ItemAvatar } from '@/components/item-avatar';
-import { ShelfTag } from '@/components/shelf-tag';
-import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Dish } from '@/components/dish';
+import { Row } from '@/components/row';
+import { AppText } from '@/components/text';
+import { TickMark } from '@/components/tick-mark';
+import type { ThemeColor } from '@/constants/theme';
 import { useToday } from '@/hooks/use-today';
-import { tagFace } from '@/lib/tag-face';
+import type { Tone } from '@/lib/freshness';
 
+import { itemPress, type Selection } from './item-press';
 import { EXPIRY_SOURCE_LABELS, STORAGE_LABELS, type Item } from './types';
 
-type ItemRowProps = {
-  item: Item;
-  /** Show where it is kept (on the All aisle, where it isn't obvious). */
-  showStorage?: boolean;
-  /** Select mode: a tap ticks the row instead of opening it. */
-  selecting?: boolean;
-  selected?: boolean;
-  onToggle?: (id: string) => void;
-  /** A long press starts select mode with this row ticked. */
-  onStartSelecting?: (id: string) => void;
+const WORD_COLORS: Record<Tone, ThemeColor> = {
+  expired: 'wordExpired',
+  soon: 'wordSoon',
+  fresh: 'wordFresh',
+  none: 'textSecondary',
 };
 
-/** One shelf label: the product, where its date came from, and the days-left tag. */
-export function ItemRow({
-  item,
-  showStorage,
-  selecting,
-  selected,
-  onToggle,
-  onStartSelecting,
-}: ItemRowProps) {
-  const theme = useTheme();
-  const today = useToday();
-  const meta = [
-    EXPIRY_SOURCE_LABELS[item.expiry_source],
-    showStorage ? STORAGE_LABELS[item.storage] : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
-  const label = `${item.name}${item.quantity > 1 ? `, ${item.quantity} of them` : ''}, ${tagFace(item.expires_on, today).spoken}. ${meta}`;
-
+/** The day word in its state colour, for use on the sheet. */
+export function DayWord({ tone, children }: { tone: Tone; children: string }) {
   return (
-    <Pressable
-      onPress={() =>
-        selecting
-          ? onToggle?.(item.id)
-          : router.push({ pathname: '/item/[id]', params: { id: item.id } })
-      }
-      onLongPress={selecting || !onStartSelecting ? undefined : () => onStartSelecting(item.id)}
-      accessibilityRole={selecting ? 'checkbox' : 'button'}
-      accessibilityState={selecting ? { checked: !!selected } : undefined}
-      accessibilityLabel={label}
-      accessibilityHint={
-        selecting ? undefined : 'Opens the item. Long press to select several items.'
-      }
-      accessibilityActions={
-        !selecting && onStartSelecting ? [{ name: 'longpress', label: 'Select items' }] : undefined
-      }
-      onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === 'longpress') onStartSelecting?.(item.id);
-      }}
-      style={({ pressed }) => [
-        styles.row,
-        {
-          backgroundColor: selected
-            ? theme.tintSoft
-            : pressed
-              ? theme.backgroundSelected
-              : theme.backgroundElement,
-          borderColor: selected ? theme.tint : theme.line,
-        },
-        selected && styles.selectedRow,
-      ]}>
-      {selecting ? (
-        <View style={styles.check} accessibilityElementsHidden importantForAccessibility="no">
-          <Icon
-            name={selected ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'}
-            size={26}
-            color={selected ? theme.tint : theme.textSecondary}
-          />
-        </View>
-      ) : null}
-      <ItemAvatar
-        name={item.name}
-        imageUrl={item.image_url}
-        emoji={item.emoji}
-        size={64}
-        style={styles.photo}
-      />
-      <View style={styles.info}>
-        <ThemedText type="default" style={styles.name} numberOfLines={2}>
-          {item.name}
-          {item.quantity > 1 ? (
-            <ThemedText
-              type="default"
-              themeColor="textSecondary">{`  ×${item.quantity}`}</ThemedText>
-          ) : null}
-        </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-          {meta}
-        </ThemedText>
-      </View>
-      <ShelfTag expiresOn={item.expires_on} notchColor={theme.backgroundElement} />
-    </Pressable>
+    <AppText variant="bodyStrong" color={WORD_COLORS[tone]}>
+      {children}
+    </AppText>
   );
 }
 
-const styles = StyleSheet.create({
-  check: {
-    justifyContent: 'center',
-    paddingLeft: Spacing.three,
-    paddingRight: Spacing.one,
-  },
-  selectedRow: {
-    borderWidth: 1.5,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    minHeight: 72,
-    borderRadius: Radius.label,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: 'hidden',
-  },
-  photo: {
-    height: 'auto',
-    alignSelf: 'stretch',
-    borderRadius: 0,
-  },
-  info: {
-    flex: 1,
-    justifyContent: 'center',
-    gap: 3,
-    paddingVertical: Spacing.two + 4,
-    paddingHorizontal: Spacing.three,
-  },
-  name: {
-    fontWeight: '700',
-  },
-});
+/** One food in the list: its dish, name, where it is and where its date came from, days left. */
+export function ItemRow({
+  item,
+  showStorage,
+  selection,
+}: {
+  item: Item;
+  /** Show where it is kept (when the list isn't already filtered to one place). */
+  showStorage?: boolean;
+  selection: Selection;
+}) {
+  const { state, press } = itemPress(item, useToday(), selection);
+  const source = EXPIRY_SOURCE_LABELS[item.expiry_source];
+  return (
+    <Row
+      {...press}
+      title={item.name}
+      titleNote={item.quantity > 1 ? `×${item.quantity}` : null}
+      detail={showStorage ? `${STORAGE_LABELS[item.storage]} · ${source}` : source}
+      leading={
+        <>
+          {selection.selecting ? <TickMark ticked={selection.isSelected(item.id)} /> : null}
+          <Dish name={item.name} imageUrl={item.image_url} emoji={item.emoji} tone={state.tone} />
+        </>
+      }
+      trailing={<DayWord tone={state.tone}>{state.word}</DayWord>}
+    />
+  );
+}

@@ -1,12 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { ThemedText } from '@/components/themed-text';
-import { Panel } from '@/components/placeholder-card';
-import { Radius, Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { Field, Input } from '@/components/field';
+import { Notice } from '@/components/message';
+import { Row } from '@/components/row';
+import { Section } from '@/components/screen';
+import { AppText } from '@/components/text';
+import { Space } from '@/constants/theme';
 import { confirm } from '@/lib/confirm';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/auth-provider';
@@ -28,8 +30,8 @@ import { exportItemsCsv } from './export';
 type Flow = 'save' | 'signIn';
 type Step = { flow: Flow; stage: 'email' | 'code'; email: string };
 
-export function AccountCard() {
-  const theme = useTheme();
+/** Settings: the guest or email account, and what can be done with its data. */
+export function AccountSection() {
   const queryClient = useQueryClient();
   const { state } = useAuth();
   const user = state.status === 'signedIn' ? state.session.user : null;
@@ -109,33 +111,28 @@ export function AccountCard() {
     if (ok) remover.mutate();
   };
 
-  const input = [
-    styles.input,
-    { backgroundColor: theme.background, borderColor: theme.line, color: theme.text },
-  ];
-
   return (
-    <Panel title={isGuest ? 'Guest account' : 'Account'}>
-      <ThemedText type="small" themeColor="textSecondary">
+    <Section title={isGuest ? 'Guest account' : 'Account'}>
+      <AppText>
         {isGuest
           ? 'Your items are saved to a guest account on this phone. If you uninstall the app or clear Expo Go’s data, they can’t be recovered. Save them to your email to keep them and use them on other phones.'
           : `Signed in as ${user?.email ?? 'your account'}.`}
-      </ThemedText>
+      </AppText>
 
       {step?.stage === 'email' ? (
         <View style={styles.form}>
-          <TextInput
-            value={email}
-            onChangeText={setEmail}
-            placeholder="you@example.com"
-            placeholderTextColor={theme.textSecondary}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoComplete="email"
-            autoCorrect={false}
-            accessibilityLabel="Email address"
-            style={input}
-          />
+          <Field label="Email address">
+            <Input
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@example.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              autoCorrect={false}
+              accessibilityLabel="Email address"
+            />
+          </Field>
           <Button
             label="Email me a code"
             loading={send.isPending}
@@ -148,21 +145,22 @@ export function AccountCard() {
 
       {step?.stage === 'code' ? (
         <View style={styles.form}>
-          <ThemedText type="small">
-            Enter the code we emailed to {step.email}. Check spam if it doesn’t arrive.
-          </ThemedText>
-          <TextInput
-            value={code}
-            onChangeText={(t) => setCode(cleanCode(t))}
-            placeholder="12345678"
-            placeholderTextColor={theme.textSecondary}
-            keyboardType="number-pad"
-            autoComplete="one-time-code"
-            textContentType="oneTimeCode"
-            maxLength={10}
-            accessibilityLabel="Code from the email"
-            style={[input, styles.code]}
-          />
+          <Field
+            label="Code from the email"
+            hint={`We emailed it to ${step.email}. Check spam if it doesn’t arrive.`}>
+            <Input
+              value={code}
+              onChangeText={(t) => setCode(cleanCode(t))}
+              placeholder="12345678"
+              keyboardType="number-pad"
+              autoComplete="one-time-code"
+              textContentType="oneTimeCode"
+              maxLength={10}
+              accessibilityLabel="Code from the email"
+              invalid={verify.isError}
+              style={styles.code}
+            />
+          </Field>
           <Button
             label={step.flow === 'save' ? 'Save my data' : 'Sign in'}
             loading={verify.isPending}
@@ -179,8 +177,11 @@ export function AccountCard() {
         </View>
       ) : null}
 
+      {error ? <Notice tone="danger">{error.message}</Notice> : null}
+      {message ? <Notice>{message}</Notice> : null}
+
       {!step ? (
-        <View style={styles.form}>
+        <View>
           {isGuest ? (
             <>
               <Button
@@ -188,62 +189,47 @@ export function AccountCard() {
                 icon="email-outline"
                 onPress={() => void start('save')}
               />
-              <Button
-                label="Sign in to an existing account"
-                variant="secondary"
+              <Row
+                title="Sign in to an existing account"
+                icon="login"
                 onPress={() => void start('signIn')}
               />
             </>
           ) : (
-            <Button label="Sign out" variant="secondary" onPress={() => void onSignOut()} />
+            <Row title="Sign out" icon="logout" onPress={() => void onSignOut()} />
           )}
-          <Button
-            label="Export my items (CSV)"
+          <Row
+            title="Export my items (CSV)"
             icon="download-outline"
-            variant="secondary"
-            loading={exporter.isPending}
+            detail={
+              exporter.isSuccess
+                ? `Exported ${exporter.data} item${exporter.data === 1 ? '' : 's'}.`
+                : null
+            }
+            busy={exporter.isPending}
             onPress={() => exporter.mutate()}
           />
-          <Button
-            label="Delete my data"
+          <Row
+            title="Delete my data"
             icon="delete-outline"
-            variant="danger"
-            disabled={busy}
-            loading={remover.isPending}
+            danger
+            last
+            disabled={busy && !remover.isPending}
+            busy={remover.isPending}
             onPress={() => void onDelete()}
           />
         </View>
       ) : null}
-
-      {message ? <ThemedText type="small">{message}</ThemedText> : null}
-      {exporter.isSuccess && !step ? (
-        <ThemedText type="small" themeColor="textSecondary">
-          Exported {exporter.data} item{exporter.data === 1 ? '' : 's'}.
-        </ThemedText>
-      ) : null}
-      {error ? (
-        <ThemedText type="small" themeColor="danger">
-          {error.message}
-        </ThemedText>
-      ) : null}
-    </Panel>
+    </Section>
   );
 }
 
 const styles = StyleSheet.create({
   form: {
-    gap: Spacing.two,
-  },
-  input: {
-    minHeight: 52,
-    borderRadius: Radius.tag,
-    borderWidth: 1.5,
-    paddingHorizontal: Spacing.three,
-    fontSize: 17,
+    gap: Space.m,
   },
   code: {
     letterSpacing: 4,
-    fontSize: 20,
-    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
   },
 });

@@ -16,7 +16,7 @@ async function openMilk() {
 }
 
 describe('Item detail', () => {
-  appTest('"Used it up" marks the item consumed and takes it off the shelf', async () => {
+  appTest('"Used it up" marks the item consumed and takes it out of the fridge', async () => {
     await fireEvent.press(await openMilk());
 
     expect(await screen.findByText(/^1 item/)).toBeOnTheScreen();
@@ -85,6 +85,6 @@ describe('Item detail', () => {
 
     expect(await screen.findByText('This item no longer exists.')).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: /Back to fridge/ }));
-    expect(await screen.findByText('Nothing on the shelf')).toBeOnTheScreen();
+    expect(await screen.findByText('Your fridge is empty')).toBeOnTheScreen();
   });
 });

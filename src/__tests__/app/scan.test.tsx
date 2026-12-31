@@ -80,7 +80,7 @@ describe('Scan a receipt', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: /Add 2 items/ }));
 
-    expect(await screen.findByText('2 items · 2 need you this week')).toBeOnTheScreen();
+    expect(await screen.findByText('2 items, nothing urgent')).toBeOnTheScreen();
     const insert = fakeBackend().calls.find((c) => c.name === 'items.insert');
     const rows = (insert?.args as { payload: Record<string, unknown>[] }).payload;
     expect(rows.map((r) => [r.name, r.expires_on, r.receipt_id])).toEqual([

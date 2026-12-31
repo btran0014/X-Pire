@@ -34,7 +34,7 @@ describe('Add item', () => {
   appTest('fills the date from a USDA match and saves the item', async () => {
     fakeBackend().seedShelfLife([MILK_SHELF_LIFE]);
     await renderApp('/');
-    await screen.findByText('Nothing on the shelf');
+    await screen.findByText('Your fridge is empty');
     await fireEvent.press(screen.getByRole('button', { name: 'Add an item by hand' }));
 
     await fireEvent.changeText(await screen.findByLabelText('Item name'), 'milk');
@@ -43,7 +43,7 @@ describe('Add item', () => {
     await fireEvent.press(screen.getByRole('button', { name: /Add to fridge/ }));
 
     // Back on the fridge with the new item.
-    expect(await screen.findByText('1 item · 1 needs you this week')).toBeOnTheScreen();
+    expect(await screen.findByText('1 item, nothing urgent')).toBeOnTheScreen();
     const insert = fakeBackend().calls.find((c) => c.name === 'items.insert');
     expect(insert?.args).toMatchObject({
       payload: {

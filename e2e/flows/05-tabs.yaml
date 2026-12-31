@@ -13,4 +13,4 @@ name: Every tab opens
     element: 'Reminders'
 - takeScreenshot: settings-tab
 - tapOn: 'Fridge'
-- assertVisible: 'Nothing on the shelf'
+- assertVisible: 'Your fridge is empty'

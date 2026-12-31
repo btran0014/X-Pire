@@ -2,10 +2,10 @@ import { describe, expect, it } from '@jest/globals';
 
 import {
   formatShelfLife,
+  fridgeShelves,
   groupItems,
   isPastGrace,
   shelfLifeDisplayName,
-  shelfRows,
   splitPastGrace,
   suggestExpiry,
 } from '../logic';
@@ -139,29 +139,23 @@ describe('expired grace period', () => {
   });
 });
 
-describe('shelfRows', () => {
-  it('puts a header with a note above expired items only', () => {
-    const rows = shelfRows(
-      groupItems(
-        [
-          item({ name: 'Milk', expires_on: '2026-11-27' }),
-          item({ name: 'Eggs', expires_on: '2026-11-28' }),
-          item({ name: 'Peas', expires_on: '2027-03-01' }),
-        ],
-        { today: TODAY },
-      ),
-    );
-    expect(rows.map((r) => (r.kind === 'header' ? `# ${r.title}` : r.item.name))).toEqual([
-      '# Expired',
-      'Milk',
-      'Eggs',
-      'Peas',
-    ]);
-    expect(rows[0]).toMatchObject({ kind: 'header', note: expect.stringContaining('tomorrow') });
+describe('fridgeShelves', () => {
+  const shelves = (items: Item[]) => {
+    const { eatFirst, rest, hasExpired } = fridgeShelves(groupItems(items, { today: TODAY }));
+    return [eatFirst.map((i) => i.name), rest.map((i) => i.name), hasExpired];
+  };
+
+  it('puts expired and expiring food first and flags expired food', () => {
+    expect(
+      shelves([
+        item({ name: 'Peas', expires_on: '2027-03-01' }),
+        item({ name: 'Eggs', expires_on: '2026-11-28' }),
+        item({ name: 'Milk', expires_on: '2026-11-27' }),
+      ]),
+    ).toEqual([['Milk', 'Eggs'], ['Peas'], true]);
   });
 
-  it('has no header when nothing has expired', () => {
-    const rows = shelfRows(groupItems([item({ name: 'Peas' })], { today: TODAY }));
-    expect(rows.every((r) => r.kind === 'item')).toBe(true);
+  it('has nothing to eat first when everything is fresh', () => {
+    expect(shelves([item({ name: 'Peas' })])).toEqual([[], ['Peas'], false]);
   });
 });
