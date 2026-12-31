@@ -12,5 +12,5 @@ name: Every tab opens
 - scrollUntilVisible:
     element: 'Reminders'
 - takeScreenshot: settings-tab
-- tapOn: 'Fridge'
-- assertVisible: 'Your fridge is empty'
+- tapOn: 'Kitchen'
+- assertVisible: 'Your kitchen is empty'

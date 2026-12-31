@@ -14,8 +14,8 @@ appId: com.xpire.app
     text: 'Milk.*'
     below: 'USDA FoodKeeper matches'
 - scrollUntilVisible:
-    element: '.*Add to fridge.*'
-- tapOn: '.*Add to fridge.*'
+    element: '.*Add to kitchen.*'
+- tapOn: '.*Add to kitchen.*'
 - extendedWaitUntil:
     visible: 'Milk.*,.*'
     timeout: 10000

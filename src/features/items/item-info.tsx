@@ -56,7 +56,7 @@ export function InfoButton({
 
 const longDate = (date: IsoDate) => format(parseISO(date), 'EEE, MMM d, yyyy');
 
-/** Everything about one food that the Fridge screen leaves out. Open while `item` is set. */
+/** Everything about one food that the Kitchen screen leaves out. Open while `item` is set. */
 export function ItemInfo({ item, onClose }: { item: Item | null; onClose: () => void }) {
   const today = useToday();
   // Keeps showing the last food while the sheet fades away.
@@ -97,7 +97,7 @@ export function ItemInfo({ item, onClose }: { item: Item | null; onClose: () => 
         </View>
       }>
       {expiryStatus(shown.expires_on, today) === 'expired' ? (
-        <AppText>This leaves your fridge tomorrow, marked as thrown out.</AppText>
+        <AppText>This leaves your kitchen tomorrow, marked as thrown out.</AppText>
       ) : null}
       <View>
         {facts.map(([label, value]) =>

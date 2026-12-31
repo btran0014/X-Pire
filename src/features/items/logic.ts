@@ -26,7 +26,7 @@ const SECTION_ORDER: ExpiryStatus[] = ['expired', 'expiringSoon', 'fresh'];
 /**
  * Groups active items into Expired / Expiring soon / Fresh, soonest expiry first,
  * optionally filtered to one storage location. Empty sections are left out, and so are
- * items past the grace period (they are on their way out of the fridge).
+ * items past the grace period (they are on their way out of the kitchen).
  */
 export function groupItems(
   items: readonly Item[],
@@ -51,15 +51,15 @@ export function groupItems(
   }));
 }
 
-/** What the Fridge screen shows: the dishes on the door, then the list inside. */
-export type FridgeShelves = {
+/** What the Kitchen screen shows: the dishes on the door, then the list inside. */
+export type KitchenShelves = {
   /** Expired and expiring soon, soonest first. */
   eatFirst: Item[];
   /** Everything else, soonest first. */
   rest: Item[];
 };
 
-export function fridgeShelves(sections: readonly ItemSection[]): FridgeShelves {
+export function kitchenShelves(sections: readonly ItemSection[]): KitchenShelves {
   const of = (status: ExpiryStatus) => sections.find((s) => s.status === status)?.data ?? [];
   return {
     eatFirst: [...of('expired'), ...of('expiringSoon')],
@@ -69,7 +69,7 @@ export function fridgeShelves(sections: readonly ItemSection[]): FridgeShelves {
 
 /**
  * Expired items stay in the Expired section for this many days after their date, so the
- * user sees what went off before it leaves the fridge on its own.
+ * user sees what went off before it leaves the kitchen on its own.
  */
 export const EXPIRED_GRACE_DAYS = 1;
 

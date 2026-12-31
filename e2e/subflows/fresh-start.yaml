@@ -1,4 +1,4 @@
-# Opens the app as a brand-new guest with an empty fridge.
+# Opens the app as a brand-new guest with an empty kitchen.
 appId: com.xpire.app
 ---
 - runFlow: dismiss-anr.yaml
@@ -6,5 +6,5 @@ appId: com.xpire.app
     clearState: true
 - runFlow: dismiss-anr.yaml
 - extendedWaitUntil:
-    visible: 'Your fridge is empty'
+    visible: 'Your kitchen is empty'
     timeout: 30000

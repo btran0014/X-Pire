@@ -1,5 +1,5 @@
 /**
- * Fridge tab, rendered as the whole app (router, auth gate, data hooks) on a fake backend.
+ * Kitchen tab, rendered as the whole app (router, auth gate, data hooks) on a fake backend.
  */
 import { describe, expect, jest } from '@jest/globals';
 import { AppState, BackHandler, type AppStateStatus } from 'react-native';
@@ -18,11 +18,11 @@ import {
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories can't use import
 jest.mock('@/lib/supabase', () => require('@/test-utils/fake-supabase').fakeSupabaseModule());
 
-describe('Fridge', () => {
-  appTest('signs in a new guest and shows an empty fridge', async () => {
+describe('Kitchen', () => {
+  appTest('signs in a new guest and shows an empty kitchen', async () => {
     await renderApp();
 
-    expect(await screen.findByText('Your fridge is empty')).toBeOnTheScreen();
+    expect(await screen.findByText('Your kitchen is empty')).toBeOnTheScreen();
     expect(screen.getByText('Nothing tracked yet')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: /Add by hand/ })).toBeOnTheScreen();
     expect(fakeBackend().calls.map((c) => c.name)).toEqual(
@@ -72,7 +72,7 @@ describe('Fridge', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'More about Chicken thighs' }));
     expect(await screen.findByText('USDA estimate')).toBeOnTheScreen();
     expect(
-      screen.getByText('This leaves your fridge tomorrow, marked as thrown out.'),
+      screen.getByText('This leaves your kitchen tomorrow, marked as thrown out.'),
     ).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
@@ -97,7 +97,7 @@ describe('Fridge', () => {
     expect(await screen.findByText('Milk', {}, { timeout: 5000 })).toBeOnTheScreen();
   });
 
-  appTest('Android back leaves select mode, but only on the Fridge tab', async () => {
+  appTest('Android back leaves select mode, but only on the Kitchen tab', async () => {
     const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
     const spy = jest
       .spyOn(BackHandler, 'addEventListener')
@@ -117,7 +117,7 @@ describe('Fridge', () => {
     await fireEvent.press(screen.getByLabelText(/Settings/));
     await screen.findByText('Guest account');
     await pressBack();
-    await fireEvent.press(screen.getAllByLabelText(/Fridge/)[0]!);
+    await fireEvent.press(screen.getAllByLabelText(/Kitchen/)[0]!);
     expect(await screen.findByText('Tap items to select them')).toBeOnTheScreen();
 
     await pressBack();
@@ -161,6 +161,6 @@ describe('Fridge', () => {
 
     fakeBackend().signInError = null;
     await fireEvent.press(screen.getByRole('button', { name: /Try again/ }));
-    expect(await screen.findByText('Your fridge is empty')).toBeOnTheScreen();
+    expect(await screen.findByText('Your kitchen is empty')).toBeOnTheScreen();
   });
 });

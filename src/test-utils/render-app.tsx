@@ -18,7 +18,7 @@ export { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-lib
 
 let mounted: RenderRouterResult | null = null;
 
-/** Opens the app at `url` (default: the Fridge tab). Call inside appTest. */
+/** Opens the app at `url` (default: the Kitchen tab). Call inside appTest. */
 export async function renderApp(url = '/') {
   mounted = await renderRouter('./src/app', { initialUrl: url });
   return mounted;

@@ -4,8 +4,8 @@ import { SheetTop } from '@/components/screen';
 import { Radius, Size, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-/** Empty dishes and rows in the shape of the Fridge screen while the food loads. */
-export function FridgeSkeleton() {
+/** Empty dishes and rows in the shape of the Kitchen screen while the food loads. */
+export function KitchenSkeleton() {
   const theme = useTheme();
   const bar = (width: number, color = theme.well) => (
     <View style={[styles.bar, { width, backgroundColor: color }]} />

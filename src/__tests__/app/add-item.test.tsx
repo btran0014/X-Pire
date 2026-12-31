@@ -11,18 +11,18 @@ import { appTest, fakeBackend, fireEvent, renderApp, screen } from '@/test-utils
 jest.mock('@/lib/supabase', () => require('@/test-utils/fake-supabase').fakeSupabaseModule());
 
 describe('Add item', () => {
-  appTest('opens from the empty fridge', async () => {
+  appTest('opens from the empty kitchen', async () => {
     await renderApp();
     await fireEvent.press(await screen.findByRole('button', { name: /Add by hand/ }));
 
     expect(await screen.findByText('New item')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: /Add to fridge/ })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /Add to kitchen/ })).toBeOnTheScreen();
   });
 
   appTest('asks for a name and a use-by date before saving', async () => {
     await renderApp('/item/new');
 
-    await fireEvent.press(await screen.findByRole('button', { name: /Add to fridge/ }));
+    await fireEvent.press(await screen.findByRole('button', { name: /Add to kitchen/ }));
 
     expect(await screen.findByText('Enter a name')).toBeOnTheScreen();
     expect(
@@ -34,15 +34,15 @@ describe('Add item', () => {
   appTest('fills the date from a USDA match and saves the item', async () => {
     fakeBackend().seedShelfLife([MILK_SHELF_LIFE]);
     await renderApp('/');
-    await screen.findByText('Your fridge is empty');
+    await screen.findByText('Your kitchen is empty');
     await fireEvent.press(screen.getByRole('button', { name: 'Add an item by hand' }));
 
     await fireEvent.changeText(await screen.findByLabelText('Item name'), 'milk');
     expect(await screen.findByText('USDA FoodKeeper matches')).toBeOnTheScreen();
     await fireEvent.press(screen.getByText(/^Milk/));
-    await fireEvent.press(screen.getByRole('button', { name: /Add to fridge/ }));
+    await fireEvent.press(screen.getByRole('button', { name: /Add to kitchen/ }));
 
-    // Back on the fridge with the new item.
+    // Back on the kitchen screen with the new item.
     expect(await screen.findByText('1 item, nothing urgent')).toBeOnTheScreen();
     const insert = fakeBackend().calls.find((c) => c.name === 'items.insert');
     expect(insert?.args).toMatchObject({
@@ -72,9 +72,9 @@ describe('Add item', () => {
 
     await fireEvent.changeText(await screen.findByLabelText('Item name'), 'milk');
     await fireEvent.press(await screen.findByText(/^Milk/));
-    await fireEvent.press(screen.getByRole('button', { name: /Add to fridge/ }));
+    await fireEvent.press(screen.getByRole('button', { name: /Add to kitchen/ }));
 
     expect(await screen.findByText(/connection|Couldn.t save/i)).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: /Add to fridge/ })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: /Add to kitchen/ })).toBeOnTheScreen();
   });
 });

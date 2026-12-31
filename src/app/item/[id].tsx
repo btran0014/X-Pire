@@ -23,7 +23,7 @@ export default function EditItemScreen() {
   if (!item.data) {
     return (
       <Message title={item.isError ? "Couldn't load this item." : 'This item no longer exists.'}>
-        <Button label="Back to fridge" onPress={close} />
+        <Button label="Back to kitchen" onPress={close} />
       </Message>
     );
   }

@@ -9,7 +9,7 @@ import { Icon, type IconName } from './icon';
 
 /** The app's sections. Add a tab: a file in src/app/(tabs) and a line here. */
 const TABS: { name: string; title: string; icon: IconName; iconActive: IconName }[] = [
-  { name: 'index', title: 'Fridge', icon: 'fridge-outline', iconActive: 'fridge' },
+  { name: 'index', title: 'Kitchen', icon: 'pot-steam-outline', iconActive: 'pot-steam' },
   { name: 'scan', title: 'Scan', icon: 'receipt-text-outline', iconActive: 'receipt-text' },
   { name: 'settings', title: 'Settings', icon: 'cog-outline', iconActive: 'cog' },
 ];

@@ -14,7 +14,7 @@ export default function NewItemScreen() {
     <ItemForm
       initialValues={initialValues}
       askForDate
-      submitLabel="Add to fridge"
+      submitLabel="Add to kitchen"
       submitting={add.isPending}
       errorMessage={
         add.isError ? describeError(add.error, `Couldn't save: ${add.error.message}`) : null

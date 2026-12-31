@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import {
   formatShelfLife,
-  fridgeShelves,
+  kitchenShelves,
   groupItems,
   isPastGrace,
   shelfLifeDisplayName,
@@ -139,9 +139,9 @@ describe('expired grace period', () => {
   });
 });
 
-describe('fridgeShelves', () => {
+describe('kitchenShelves', () => {
   const shelves = (items: Item[]) => {
-    const { eatFirst, rest } = fridgeShelves(groupItems(items, { today: TODAY }));
+    const { eatFirst, rest } = kitchenShelves(groupItems(items, { today: TODAY }));
     return [eatFirst.map((i) => i.name), rest.map((i) => i.name)];
   };
 

@@ -20,7 +20,7 @@ Changing a token changes the whole app, in light and dark.
 ## Rules
 
 - **Colour is never the only sign.** A rim always has its day word nearby.
-- **On the Fridge screen a food is its picture, its name and its day word.** Nothing else. Any other
+- **On the Kitchen screen a food is its picture, its name and its day word.** Nothing else. Any other
   fact about it goes behind its "i", in `ItemInfo`.
 - **A date is never unexplained.** `ItemInfo` and receipt review say where it came from (USDA, AI, you).
 - **One primary button per screen or step.** Everything else is `secondary`. The Edit screen's Save turns

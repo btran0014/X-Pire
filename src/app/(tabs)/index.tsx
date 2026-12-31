@@ -20,12 +20,12 @@ import { AppText } from '@/components/text';
 import { TextButton } from '@/components/text-button';
 import { Space } from '@/constants/theme';
 import { EatFirst } from '@/features/items/eat-first';
-import { FridgeSkeleton } from '@/features/items/fridge-skeleton';
+import { KitchenSkeleton } from '@/features/items/kitchen-skeleton';
 import { useActiveItems, useDeleteItems, useUpdateItems } from '@/features/items/hooks';
 import { ItemInfo } from '@/features/items/item-info';
 import type { Selection } from '@/features/items/item-press';
 import { ItemRow } from '@/features/items/item-row';
-import { fridgeShelves, groupItems, isPastGrace } from '@/features/items/logic';
+import { kitchenShelves, groupItems, isPastGrace } from '@/features/items/logic';
 import {
   STORAGE_LABELS,
   STORAGE_LOCATIONS,
@@ -41,7 +41,7 @@ import { describeError } from '@/lib/errors';
 
 type Place = StorageLocation | 'all';
 
-export default function FridgeScreen() {
+export default function KitchenScreen() {
   const theme = useTheme();
   const today = useToday();
   const motion = useSettleMotion();
@@ -61,16 +61,16 @@ export default function FridgeScreen() {
     [items.data, today],
   );
   const { eatFirst, rest } = useMemo(
-    () => fridgeShelves(groupItems(all, { today, storage: place === 'all' ? null : place })),
+    () => kitchenShelves(groupItems(all, { today, storage: place === 'all' ? null : place })),
     [all, place, today],
   );
   const visibleIds = useMemo(() => [...eatFirst, ...rest].map((i) => i.id), [eatFirst, rest]);
   const urgent = useMemo(
-    () => fridgeShelves(groupItems(all, { today })).eatFirst.length,
+    () => kitchenShelves(groupItems(all, { today })).eatFirst.length,
     [all, today],
   );
   const total = all.length;
-  // Select mode ends by itself when the fridge empties out, and stays off when it fills again.
+  // Select mode ends by itself when the kitchen empties out, and stays off when it fills again.
   if (selected !== null && total === 0) setSelected(null);
   const selecting = selected !== null && total > 0;
 
@@ -175,7 +175,7 @@ export default function FridgeScreen() {
 
   const header = (
     <DoorHeader
-      title={selecting ? 'Select' : 'Fridge'}
+      title={selecting ? 'Select' : 'Kitchen'}
       summary={summary}
       actions={
         selecting ? (
@@ -214,10 +214,10 @@ export default function FridgeScreen() {
       <DoorBackdrop>
         {header}
         {items.isPending ? (
-          <FridgeSkeleton />
+          <KitchenSkeleton />
         ) : items.isError ? (
           <Message
-            title="Couldn't open the fridge"
+            title="Couldn't load your kitchen"
             body={describeError(items.error, "Couldn't load your items.")}
             refreshControl={refreshControl}>
             <Button label="Try again" onPress={() => void items.refetch()} />
@@ -225,7 +225,7 @@ export default function FridgeScreen() {
         ) : (
           <Message
             mark
-            title="Your fridge is empty"
+            title="Your kitchen is empty"
             body="Scan a grocery receipt and its foods come back with suggested use-by dates."
             refreshControl={refreshControl}>
             <Button
@@ -250,7 +250,7 @@ export default function FridgeScreen() {
     <DoorBackdrop>
       {header}
       <View style={styles.flex}>
-        {/* Food already in the fridge appears as it is; only food added later fades in. */}
+        {/* Food already in the kitchen appears as it is; only food added later fades in. */}
         <LayoutAnimationConfig skipEntering>
           <Animated.FlatList
             style={styles.flex}
