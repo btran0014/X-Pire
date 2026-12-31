@@ -16,14 +16,14 @@ import { AppText } from './text';
 
 type RowProps = Omit<PressableProps, 'children' | 'style'> & {
   title: string;
-  /** Quieter text straight after the title, like a quantity. */
-  titleNote?: string | null;
   detail?: string | null;
   /** What sits on the left: a Dish, a TickMark, or an icon name. */
   leading?: ReactNode;
   icon?: IconName;
   /** What sits on the right. Moves under the text when the phone uses very large text. */
   trailing?: ReactNode;
+  /** A second button at the end of the row. Outside the row's own press area, so both work. */
+  aside?: ReactNode;
   danger?: boolean;
   busy?: boolean;
   /** No line under the last row of a group. */
@@ -33,11 +33,11 @@ type RowProps = Omit<PressableProps, 'children' | 'style'> & {
 /** One line in any list: food, search results, suggestions, settings actions. */
 export function Row({
   title,
-  titleNote,
   detail,
   leading,
   icon,
   trailing,
+  aside,
   danger,
   busy,
   last,
@@ -49,42 +49,58 @@ export function Row({
   const color = danger ? 'danger' : 'text';
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
-      disabled={disabled || busy}
-      style={({ pressed }) => [
-        styles.row,
+    <View
+      style={[
+        styles.line,
         {
-          backgroundColor: pressed ? theme.pressed : theme.sheet,
           borderBottomColor: theme.line,
           borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth,
-          opacity: disabled ? 0.45 : 1,
         },
-      ]}
-      {...rest}>
-      {leading}
-      {icon ? <Icon name={icon} size={24} color={theme[color]} /> : null}
-      <View style={[styles.main, stacked && styles.stacked]}>
-        <View style={styles.text}>
-          <AppText variant="bodyStrong" color={color} numberOfLines={stacked ? undefined : 2}>
-            {title}
-            {titleNote ? <AppText color="textSecondary">{`  ${titleNote}`}</AppText> : null}
-          </AppText>
-          {detail ? (
-            <AppText variant="detail" color="textSecondary">
-              {detail}
+      ]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
+        disabled={disabled || busy}
+        style={({ pressed }) => [
+          styles.row,
+          {
+            backgroundColor: pressed ? theme.pressed : theme.sheet,
+            opacity: disabled ? 0.45 : 1,
+          },
+        ]}
+        {...rest}>
+        {leading}
+        {icon ? <Icon name={icon} size={24} color={theme[color]} /> : null}
+        <View style={[styles.main, stacked && styles.stacked]}>
+          <View style={styles.text}>
+            <AppText variant="bodyStrong" color={color} numberOfLines={stacked ? undefined : 2}>
+              {title}
             </AppText>
-          ) : null}
+            {detail ? (
+              <AppText variant="detail" color="textSecondary">
+                {detail}
+              </AppText>
+            ) : null}
+          </View>
+          {busy ? <ActivityIndicator color={theme.text} /> : trailing}
         </View>
-        {busy ? <ActivityIndicator color={theme.text} /> : trailing}
-      </View>
-    </Pressable>
+      </Pressable>
+      {aside ? <View style={styles.aside}>{aside}</View> : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  line: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  aside: {
+    // Lines the button's picture up with the margin; its touch area reaches past it.
+    marginRight: -Space.m,
+  },
   row: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: Space.l - 2,

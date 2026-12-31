@@ -1,49 +1,22 @@
 import { Dish } from '@/components/dish';
 import { Row } from '@/components/row';
-import { AppText } from '@/components/text';
 import { TickMark } from '@/components/tick-mark';
-import type { ThemeColor } from '@/constants/theme';
 import { useToday } from '@/hooks/use-today';
-import type { Tone } from '@/lib/freshness';
 
+import { DayWord } from './day-word';
+import { InfoButton } from './item-info';
 import { itemPress, type Selection } from './item-press';
-import { EXPIRY_SOURCE_LABELS, STORAGE_LABELS, type Item } from './types';
+import type { Item } from './types';
 
-const WORD_COLORS: Record<Tone, ThemeColor> = {
-  expired: 'wordExpired',
-  soon: 'wordSoon',
-  fresh: 'wordFresh',
-  none: 'textSecondary',
-};
+type ItemRowProps = { item: Item; selection: Selection; onInfo: (id: string) => void };
 
-/** The day word in its state colour, for use on the sheet. */
-export function DayWord({ tone, children }: { tone: Tone; children: string }) {
-  return (
-    <AppText variant="bodyStrong" color={WORD_COLORS[tone]}>
-      {children}
-    </AppText>
-  );
-}
-
-/** One food in the list: its dish, name, where it is and where its date came from, days left. */
-export function ItemRow({
-  item,
-  showStorage,
-  selection,
-}: {
-  item: Item;
-  /** Show where it is kept (when the list isn't already filtered to one place). */
-  showStorage?: boolean;
-  selection: Selection;
-}) {
+/** One food in the list: its dish, its name and the days left. The rest is behind the "i". */
+export function ItemRow({ item, selection, onInfo }: ItemRowProps) {
   const { state, press } = itemPress(item, useToday(), selection);
-  const source = EXPIRY_SOURCE_LABELS[item.expiry_source];
   return (
     <Row
       {...press}
       title={item.name}
-      titleNote={item.quantity > 1 ? `×${item.quantity}` : null}
-      detail={showStorage ? `${STORAGE_LABELS[item.storage]} · ${source}` : source}
       leading={
         <>
           {selection.selecting ? <TickMark ticked={selection.isSelected(item.id)} /> : null}
@@ -51,6 +24,9 @@ export function ItemRow({
         </>
       }
       trailing={<DayWord tone={state.tone}>{state.word}</DayWord>}
+      aside={
+        selection.selecting ? null : <InfoButton name={item.name} onPress={() => onInfo(item.id)} />
+      }
     />
   );
 }

@@ -57,17 +57,13 @@ export type FridgeShelves = {
   eatFirst: Item[];
   /** Everything else, soonest first. */
   rest: Item[];
-  /** Some food is past its date, so the screen explains that it leaves on its own. */
-  hasExpired: boolean;
 };
 
 export function fridgeShelves(sections: readonly ItemSection[]): FridgeShelves {
   const of = (status: ExpiryStatus) => sections.find((s) => s.status === status)?.data ?? [];
-  const expired = of('expired');
   return {
-    eatFirst: [...expired, ...of('expiringSoon')],
+    eatFirst: [...of('expired'), ...of('expiringSoon')],
     rest: of('fresh'),
-    hasExpired: expired.length > 0,
   };
 }
 

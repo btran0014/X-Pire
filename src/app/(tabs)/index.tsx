@@ -18,10 +18,11 @@ import {
 import { Segments, type Segment } from '@/components/segments';
 import { AppText } from '@/components/text';
 import { TextButton } from '@/components/text-button';
-import { Gutter, Space } from '@/constants/theme';
+import { Space } from '@/constants/theme';
 import { EatFirst } from '@/features/items/eat-first';
 import { FridgeSkeleton } from '@/features/items/fridge-skeleton';
 import { useActiveItems, useDeleteItems, useUpdateItems } from '@/features/items/hooks';
+import { ItemInfo } from '@/features/items/item-info';
 import type { Selection } from '@/features/items/item-press';
 import { ItemRow } from '@/features/items/item-row';
 import { fridgeShelves, groupItems, isPastGrace } from '@/features/items/logic';
@@ -51,12 +52,15 @@ export default function FridgeScreen() {
   /** Ids ticked in select mode; null when not selecting. */
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
 
+  /** The item whose "i" was tapped. */
+  const [infoId, setInfoId] = useState<string | null>(null);
+
   // Items past the grace day are on their way out, so they aren't counted or shown.
   const all = useMemo(
     () => (items.data ?? []).filter((i) => !isPastGrace(i, today)),
     [items.data, today],
   );
-  const { eatFirst, rest, hasExpired } = useMemo(
+  const { eatFirst, rest } = useMemo(
     () => fridgeShelves(groupItems(all, { today, storage: place === 'all' ? null : place })),
     [all, place, today],
   );
@@ -254,9 +258,9 @@ export default function FridgeScreen() {
             keyExtractor={(item: Item) => item.id}
             extraData={selection}
             renderItem={({ item }: { item: Item }) => (
-              <Animated.View entering={motion.entering} exiting={motion.exiting}>
+              <Animated.View entering={motion.entering}>
                 <SheetRow>
-                  <ItemRow item={item} showStorage={place === 'all'} selection={selection} />
+                  <ItemRow item={item} selection={selection} onInfo={setInfoId} />
                 </SheetRow>
               </Animated.View>
             )}
@@ -265,12 +269,12 @@ export default function FridgeScreen() {
               <>
                 {eatFirst.length > 0 ? (
                   <DoorArea>
-                    <EatFirst items={eatFirst} selection={selection} motion={motion} />
-                    {hasExpired ? (
-                      <AppText variant="detail" color="onDoor" style={styles.expiredNote}>
-                        Expired food leaves your fridge tomorrow, marked as thrown out.
-                      </AppText>
-                    ) : null}
+                    <EatFirst
+                      items={eatFirst}
+                      selection={selection}
+                      motion={motion}
+                      onInfo={setInfoId}
+                    />
                   </DoorArea>
                 ) : null}
                 <SheetTop>
@@ -316,6 +320,7 @@ export default function FridgeScreen() {
         )}
       </View>
 
+      <ItemInfo item={all.find((i) => i.id === infoId) ?? null} onClose={() => setInfoId(null)} />
       {bulkError && !selecting ? <BulkError message={bulkError} /> : null}
       {selecting ? (
         <BottomBar insetBottom={false}>
@@ -375,10 +380,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     // Room for the floating button, so the last row can scroll clear of it.
     paddingBottom: 96,
-  },
-  expiredNote: {
-    paddingHorizontal: Gutter,
-    paddingTop: Space.m,
   },
   nothingHere: {
     paddingVertical: Space.xxl,

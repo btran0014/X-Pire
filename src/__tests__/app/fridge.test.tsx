@@ -62,6 +62,29 @@ describe('Fridge', () => {
     expect(await screen.findByText('Nothing in the pantry.')).toBeOnTheScreen();
   });
 
+  appTest('keeps the list to names and days, with the rest behind each "i"', async () => {
+    fakeBackend().seedItems([
+      item('Chicken thighs', -1, { quantity: 2, expiry_source: 'foodkeeper' }),
+      item('Ice cream', 60, { storage: 'freezer', quantity: 3 }),
+    ]);
+    await renderApp();
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'More about Chicken thighs' }));
+    expect(await screen.findByText('USDA estimate')).toBeOnTheScreen();
+    expect(
+      screen.getByText('This leaves your fridge tomorrow, marked as thrown out.'),
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByText('USDA estimate')).not.toBeOnTheScreen());
+
+    await fireEvent.press(screen.getByRole('button', { name: 'More about Ice cream' }));
+    expect(await screen.findByText('Your date')).toBeOnTheScreen();
+    expect(screen.getByText('3')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit item' }));
+    expect(await screen.findByRole('button', { name: 'Save changes' })).toBeOnTheScreen();
+  });
+
   appTest('shows a load error and recovers when Try again works', async () => {
     fakeBackend().seedItems([item('Milk', 5)]);
     // The app retries a failed load once, so fail both attempts.

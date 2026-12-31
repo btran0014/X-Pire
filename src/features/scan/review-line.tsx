@@ -12,7 +12,7 @@ import { Stepper } from '@/components/stepper';
 import { AppText } from '@/components/text';
 import { TickMark } from '@/components/tick-mark';
 import { Radius, Size, Space, Type } from '@/constants/theme';
-import { DayWord } from '@/features/items/item-row';
+import { DayWord } from '@/features/items/day-word';
 import { STORAGE_LABELS, STORAGE_LOCATIONS } from '@/features/items/types';
 import { useBarcodeProduct } from '@/features/products/lookup';
 import { openBarcodeScanner, openProductSearch } from '@/features/products/picker';

@@ -52,6 +52,7 @@ export const Colors = {
     /** Inside of every dish, in light and dark: product photos have white backgrounds. */
     dish: palette.white,
     onDish: palette.bottle,
+    scrim: 'rgba(4, 28, 20, 0.55)',
   },
   dark: {
     door: palette.bottleDeep,
@@ -75,6 +76,7 @@ export const Colors = {
     wordFresh: '#9FC8B3',
     dish: palette.white,
     onDish: palette.bottle,
+    scrim: 'rgba(4, 28, 20, 0.55)',
   },
 } as const;
 
@@ -134,4 +136,4 @@ export const FloatShadow: ViewStyle = {
 };
 
 /** Milliseconds. Motion only says that something moved; Reduce Motion turns it off. */
-export const Motion = { settle: 220, enter: 180, exit: 160 } as const;
+export const Motion = { settle: 220, enter: 180 } as const;

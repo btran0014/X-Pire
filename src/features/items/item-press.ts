@@ -4,7 +4,7 @@ import type { PressableProps } from 'react-native';
 import { freshness, type Freshness } from '@/lib/freshness';
 import type { IsoDate } from '@/lib/dates';
 
-import { EXPIRY_SOURCE_LABELS, STORAGE_LABELS, type Item } from './types';
+import type { Item } from './types';
 
 /** Select mode, shared by every place an item can be tapped. */
 export type Selection = {
@@ -25,9 +25,7 @@ export function itemPress(
   selection: Selection,
 ): { state: Freshness; press: PressableProps } {
   const state = freshness(item.expires_on, today);
-  const quantity = item.quantity > 1 ? `, ${item.quantity} of them` : '';
-  const kept = `${STORAGE_LABELS[item.storage]}, ${EXPIRY_SOURCE_LABELS[item.expiry_source]}`;
-  const label = `${item.name}${quantity}, ${state.spoken}. ${kept}`;
+  const label = `${item.name}, ${state.spoken}`;
 
   if (selection.selecting) {
     return {

@@ -141,21 +141,21 @@ describe('expired grace period', () => {
 
 describe('fridgeShelves', () => {
   const shelves = (items: Item[]) => {
-    const { eatFirst, rest, hasExpired } = fridgeShelves(groupItems(items, { today: TODAY }));
-    return [eatFirst.map((i) => i.name), rest.map((i) => i.name), hasExpired];
+    const { eatFirst, rest } = fridgeShelves(groupItems(items, { today: TODAY }));
+    return [eatFirst.map((i) => i.name), rest.map((i) => i.name)];
   };
 
-  it('puts expired and expiring food first and flags expired food', () => {
+  it('puts expired and expiring food first', () => {
     expect(
       shelves([
         item({ name: 'Peas', expires_on: '2027-03-01' }),
         item({ name: 'Eggs', expires_on: '2026-11-28' }),
         item({ name: 'Milk', expires_on: '2026-11-27' }),
       ]),
-    ).toEqual([['Milk', 'Eggs'], ['Peas'], true]);
+    ).toEqual([['Milk', 'Eggs'], ['Peas']]);
   });
 
   it('has nothing to eat first when everything is fresh', () => {
-    expect(shelves([item({ name: 'Peas' })])).toEqual([[], ['Peas'], false]);
+    expect(shelves([item({ name: 'Peas' })])).toEqual([[], ['Peas']]);
   });
 });

@@ -17,7 +17,7 @@ export const STORAGE_LABELS: Record<StorageLocation, string> = {
   pantry: 'Pantry',
 };
 
-/** Where an expiry date came from, shown under every item so a date is never unexplained. */
+/** Where an expiry date came from. Shown behind every item's "i", so no date is unexplained. */
 export const EXPIRY_SOURCE_LABELS: Record<ExpirySource, string> = {
   ai: 'AI estimate',
   foodkeeper: 'USDA estimate',
