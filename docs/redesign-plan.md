@@ -369,6 +369,16 @@ app.json, .env.example
 | Open Food Facts rate limits or downtime                                                   | Calls from the phone (per-user limits), queued ~4.5 s apart, own history checked first; scanning works without it |
 | iOS 64 pending-notification limit                                                         | Schedule soonest ~60, reschedule on app open                                                                      |
 
+## 12b. Kitchen assistant (in progress)
+
+Crispin, an AI kitchen buddy, arrives in five pull requests, each complete by itself:
+
+1. Backend: saved conversations, allergies and diet, question limits, and the `kitchen-assistant` function.
+2. The Crispin tab: chat, past chats, allergies and diet.
+3. Recipe cards and a recipe screen, "I made this", allergy warnings.
+4. Cooking mode: one step at a time, timers, screen stays on.
+5. Changes by chat ("I finished the milk"), always confirmed by the user.
+
 ## 13. Decisions
 
 1. **Testing: Expo Go on your own phone.** No Android Studio, emulator, Xcode or custom builds.

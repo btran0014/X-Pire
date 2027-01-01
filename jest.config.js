@@ -15,10 +15,10 @@ module.exports = {
     '^react-native-reanimated$': '<rootDir>/src/test-utils/reanimated-stub.ts',
     '^react-native-reanimated/mock$': '<rootDir>/src/test-utils/reanimated-stub-mock.js',
   },
-  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/tests/', '<rootDir>/e2e/'],
+  testPathIgnorePatterns: ['/node_modules/', '/tests/integration/', '/e2e/'],
   collectCoverageFrom: [
     'src/**/*.{ts,tsx}',
-    'supabase/functions/parse-receipt/logic.ts',
+    'supabase/functions/*/logic.ts',
     '!src/types/**',
     '!src/test-utils/**',
     '!**/*.web.{ts,tsx}',
