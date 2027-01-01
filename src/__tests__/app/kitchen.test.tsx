@@ -1,5 +1,5 @@
 /**
- * Fridge tab, rendered as the whole app (router, auth gate, data hooks) on a fake backend.
+ * Kitchen tab, rendered as the whole app (router, auth gate, data hooks) on a fake backend.
  */
 import { describe, expect, jest } from '@jest/globals';
 import { AppState, BackHandler, type AppStateStatus } from 'react-native';
@@ -18,11 +18,11 @@ import {
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- jest.mock factories can't use import
 jest.mock('@/lib/supabase', () => require('@/test-utils/fake-supabase').fakeSupabaseModule());
 
-describe('Fridge', () => {
-  appTest('signs in a new guest and shows the empty shelf', async () => {
+describe('Kitchen', () => {
+  appTest('signs in a new guest and shows an empty kitchen', async () => {
     await renderApp();
 
-    expect(await screen.findByText('Nothing on the shelf')).toBeOnTheScreen();
+    expect(await screen.findByText('Your kitchen is empty')).toBeOnTheScreen();
     expect(screen.getByText('Nothing tracked yet')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: /Add by hand/ })).toBeOnTheScreen();
     expect(fakeBackend().calls.map((c) => c.name)).toEqual(
@@ -30,7 +30,7 @@ describe('Fridge', () => {
     );
   });
 
-  appTest('lists items soonest first and counts what needs attention this week', async () => {
+  appTest('lists items soonest first and counts what to eat first', async () => {
     fakeBackend().seedItems([
       item('Yogurt', 20),
       item('Spinach', 2),
@@ -39,7 +39,7 @@ describe('Fridge', () => {
     ]);
     await renderApp();
 
-    expect(await screen.findByText('4 items · 2 need you this week')).toBeOnTheScreen();
+    expect(await screen.findByText('4 items, 2 to eat first')).toBeOnTheScreen();
     const names = screen
       .getAllByRole('button', { name: /Opens the item|,/ })
       .map((row) => row.props.accessibilityLabel as string)
@@ -48,7 +48,7 @@ describe('Fridge', () => {
     expect(names).toEqual(['Chicken thighs', 'Spinach', 'Yogurt', 'Frozen peas']);
   });
 
-  appTest('filters by storage aisle', async () => {
+  appTest('filters by where food is kept', async () => {
     fakeBackend().seedItems([item('Milk', 5), item('Ice cream', 60, { storage: 'freezer' })]);
     await renderApp();
     await screen.findByText('Milk');
@@ -60,6 +60,29 @@ describe('Fridge', () => {
 
     await fireEvent.press(screen.getByRole('tab', { name: /Pantry/ }));
     expect(await screen.findByText('Nothing in the pantry.')).toBeOnTheScreen();
+  });
+
+  appTest('keeps the list to names and days, with the rest behind each "i"', async () => {
+    fakeBackend().seedItems([
+      item('Chicken thighs', -1, { quantity: 2, expiry_source: 'foodkeeper' }),
+      item('Ice cream', 60, { storage: 'freezer', quantity: 3 }),
+    ]);
+    await renderApp();
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'More about Chicken thighs' }));
+    expect(await screen.findByText('USDA estimate')).toBeOnTheScreen();
+    expect(
+      screen.getByText('This leaves your kitchen tomorrow, marked as thrown out.'),
+    ).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByText('USDA estimate')).not.toBeOnTheScreen());
+
+    await fireEvent.press(screen.getByRole('button', { name: 'More about Ice cream' }));
+    expect(await screen.findByText('Your date')).toBeOnTheScreen();
+    expect(screen.getByText('3')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit item' }));
+    expect(await screen.findByRole('button', { name: 'Save changes' })).toBeOnTheScreen();
   });
 
   appTest('shows a load error and recovers when Try again works', async () => {
@@ -74,7 +97,7 @@ describe('Fridge', () => {
     expect(await screen.findByText('Milk', {}, { timeout: 5000 })).toBeOnTheScreen();
   });
 
-  appTest('Android back leaves select mode, but only on the Fridge tab', async () => {
+  appTest('Android back leaves select mode, but only on the Kitchen tab', async () => {
     const handlers: Parameters<typeof BackHandler.addEventListener>[1][] = [];
     const spy = jest
       .spyOn(BackHandler, 'addEventListener')
@@ -94,11 +117,11 @@ describe('Fridge', () => {
     await fireEvent.press(screen.getByLabelText(/Settings/));
     await screen.findByText('Guest account');
     await pressBack();
-    await fireEvent.press(screen.getAllByLabelText(/Fridge/)[0]!);
+    await fireEvent.press(screen.getAllByLabelText(/Kitchen/)[0]!);
     expect(await screen.findByText('Tap items to select them')).toBeOnTheScreen();
 
     await pressBack();
-    expect(await screen.findByText('1 item · 1 needs you this week')).toBeOnTheScreen();
+    expect(await screen.findByText('1 item, nothing urgent')).toBeOnTheScreen();
     spy.mockRestore();
   });
 
@@ -138,6 +161,6 @@ describe('Fridge', () => {
 
     fakeBackend().signInError = null;
     await fireEvent.press(screen.getByRole('button', { name: /Try again/ }));
-    expect(await screen.findByText('Nothing on the shelf')).toBeOnTheScreen();
+    expect(await screen.findByText('Your kitchen is empty')).toBeOnTheScreen();
   });
 });

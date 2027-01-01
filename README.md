@@ -1,16 +1,17 @@
 # X-Pire
 
-Fridge inventory app: scan a grocery receipt, get suggested expiry dates, see each product's photo, and get
+Kitchen inventory app: scan a grocery receipt, get suggested expiry dates, see each product's photo, and get
 reminded before food goes bad.
 
 Built with Expo (React Native + TypeScript) and Supabase. The previous Flutter + Firebase app is preserved at
 the git tag [`flutter-final`](../../tree/flutter-final). Design notes and history: [docs/redesign-plan.md](docs/redesign-plan.md).
+How the interface is built and how to add to it: [docs/ui-guide.md](docs/ui-guide.md).
 
 ## Authors: Ali, Tim, Brian, Sharav
 
 ## Features
 
-- **Fridge list** grouped into Expired / Expiring soon / Fresh, with storage filters. Select several items
+- **Kitchen list** grouped into Expired / Expiring soon / Fresh, with storage filters. Select several items
   to use up, throw out or delete them together.
 - **Receipt scanning:** photo → Google Gemini reads the items, brands, sizes and printed barcodes → USDA
   FoodKeeper fills in shelf life when the AI isn't sure → review and add everything in one tap.
@@ -99,7 +100,7 @@ CI (GitHub Actions) runs on every push and pull request:
 
 ```
 src/app/                 screens (Expo Router)
-src/features/items/      fridge items: data, form, list rows
+src/features/items/      food items: data, form, list rows
 src/features/scan/       receipt photo, upload, review
 src/features/products/   Open Food Facts, barcodes, emoji, product picker
 src/features/reminders/  notification planning and scheduling

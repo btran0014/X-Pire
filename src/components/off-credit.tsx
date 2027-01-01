@@ -1,6 +1,8 @@
-import { Linking, Pressable } from 'react-native';
+import { Linking, Pressable, StyleSheet } from 'react-native';
 
-import { ThemedText } from './themed-text';
+import { Size } from '@/constants/theme';
+
+import { AppText } from './text';
 
 /** Attribution Open Food Facts asks for wherever its data or photos are shown. */
 export function OffCredit({
@@ -9,10 +11,21 @@ export function OffCredit({
   return (
     <Pressable
       accessibilityRole="link"
-      onPress={() => void Linking.openURL('https://world.openfoodfacts.org')}>
-      <ThemedText type="small" themeColor="textSecondary">
+      onPress={() => void Linking.openURL('https://world.openfoodfacts.org')}
+      style={styles.link}>
+      <AppText variant="detail" color="textSecondary" style={styles.text}>
         {label}
-      </ThemedText>
+      </AppText>
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  link: {
+    minHeight: Size.touch,
+    justifyContent: 'center',
+  },
+  text: {
+    textDecorationLine: 'underline',
+  },
+});

@@ -7,6 +7,7 @@ module.exports = {
   preset: 'jest-expo',
   setupFilesAfterEnv: ['<rootDir>/src/test-utils/setup.ts'],
   moduleNameMapper: {
+    '^@/assets/(.*)$': '<rootDir>/assets/$1',
     '\\.css$': '<rootDir>/src/test-utils/style-stub.js',
     // Reanimated's Jest mock can't start its native worklets runtime here, so screens (and
     // expo-router's testing library, which mocks it with 'react-native-reanimated/mock') get a

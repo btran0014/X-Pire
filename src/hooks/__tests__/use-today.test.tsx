@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState, Text, type AppStateStatus } from 'react-native';
 
-import { ShelfTag } from '@/components/shelf-tag';
+import { freshness } from '@/lib/freshness';
 
 import { useToday } from '../use-today';
 
@@ -25,6 +25,10 @@ function Today() {
   return <Text>{useToday()}</Text>;
 }
 
+function DaysLeft({ expiresOn }: { expiresOn: string }) {
+  return <Text>{freshness(expiresOn, useToday()).spoken}</Text>;
+}
+
 describe('useToday', () => {
   it('moves on at midnight while the app is open', async () => {
     await render(<Today />);
@@ -35,12 +39,12 @@ describe('useToday', () => {
     expect(screen.getByText('2026-12-23')).toBeTruthy();
   });
 
-  it('updates the days-left tag when the app is reopened the next day', async () => {
-    await render(<ShelfTag expiresOn="2026-12-22" />);
-    expect(screen.getByLabelText('Use soon, 1 day left')).toBeTruthy();
+  it('updates the days left when the app is reopened the next day', async () => {
+    await render(<DaysLeft expiresOn="2026-12-22" />);
+    expect(screen.getByText('Use soon, 1 day left')).toBeTruthy();
     jest.setSystemTime(new Date(2026, 11, 22, 8, 0)); // timers were frozen in the background
     await act(async () => changeAppState('active'));
-    expect(screen.getByLabelText('Use today')).toBeTruthy();
+    expect(screen.getByText('Use today')).toBeTruthy();
   });
 
   it('stops listening once nothing shows a date', async () => {

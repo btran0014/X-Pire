@@ -1,15 +1,14 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { format, parseISO } from 'date-fns';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
-import { Radius, Spacing } from '@/constants/theme';
+import { Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { todayIso, toIsoDate, type IsoDate } from '@/lib/dates';
 
-import { Chip } from './chip';
-import { Icon } from './icon';
-import { ThemedText } from './themed-text';
+import { Button } from './button';
+import { FieldRow, ValueButton } from './field';
 
 export type DateFieldProps = {
   label: string;
@@ -28,51 +27,34 @@ export function DateField({ label, value, onChange, minimumDate }: DateFieldProp
     value ?? (minimumDate && minimumDate > todayIso() ? minimumDate : todayIso()),
   );
 
-  const fieldButton = (text: string, onPress: () => void, accessibilityLabel: string) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        {
-          backgroundColor: theme.backgroundElement,
-          borderColor: theme.line,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}>
-      <Icon name="calendar-month-outline" size={18} color={value ? theme.text : theme.tint} />
-      <ThemedText type="smallBold" themeColor={value ? 'text' : 'tint'}>
-        {text}
-      </ThemedText>
-    </Pressable>
-  );
-
   if (Platform.OS === 'ios') {
     if (value) {
       return (
-        <View style={styles.row}>
-          <ThemedText type="smallBold">{label}</ThemedText>
+        <FieldRow label={label}>
           <DateTimePicker
             value={parseISO(value)}
             mode="date"
             display="compact"
             minimumDate={min}
-            accentColor={theme.tint}
+            accentColor={theme.rimFresh}
             onValueChange={(_event, picked) => onChange(toIsoDate(picked))}
           />
-        </View>
+        </FieldRow>
       );
     }
     // No date yet: show a calendar the user confirms, so nothing is saved until they choose.
     return (
       <View style={styles.stack}>
-        <View style={styles.row}>
-          <ThemedText type="smallBold">{label}</ThemedText>
-          {picking
-            ? null
-            : fieldButton('Set date', () => setPicking(start), `${label}: not set. Set date`)}
-        </View>
+        <FieldRow label={label}>
+          {picking ? null : (
+            <ValueButton
+              icon="calendar-month-outline"
+              text="Set date"
+              accessibilityLabel={`${label}: not set. Set date`}
+              onPress={() => setPicking(start)}
+            />
+          )}
+        </FieldRow>
         {picking ? (
           <>
             <DateTimePicker
@@ -80,15 +62,15 @@ export function DateField({ label, value, onChange, minimumDate }: DateFieldProp
               mode="date"
               display="inline"
               minimumDate={min}
-              accentColor={theme.tint}
+              accentColor={theme.rimFresh}
               onValueChange={(_event, picked) => setPicking(picked)}
             />
             <View style={styles.actions}>
-              <Chip label="Cancel" selected={false} onPress={() => setPicking(null)} />
-              <Chip
+              <Button label="Cancel" variant="secondary" grow onPress={() => setPicking(null)} />
+              <Button
                 label="Use this date"
                 icon="check"
-                selected
+                grow
                 onPress={() => {
                   onChange(toIsoDate(picking));
                   setPicking(null);
@@ -102,48 +84,35 @@ export function DateField({ label, value, onChange, minimumDate }: DateFieldProp
   }
 
   return (
-    <View style={styles.row}>
-      <ThemedText type="smallBold">{label}</ThemedText>
-      {fieldButton(
-        value ? format(parseISO(value), 'EEE, MMM d, yyyy') : 'Set date',
-        () =>
+    <FieldRow label={label}>
+      <ValueButton
+        icon="calendar-month-outline"
+        text={value ? format(parseISO(value), 'EEE, MMM d, yyyy') : 'Set date'}
+        accessibilityLabel={
+          value
+            ? `${label}: ${format(parseISO(value), 'PPP')}. Change`
+            : `${label}: not set. Set date`
+        }
+        onPress={() =>
           DateTimePickerAndroid.open({
             value: start,
             mode: 'date',
             minimumDate: min,
             onValueChange: (_event, picked) => onChange(toIsoDate(picked)),
-          }),
-        value
-          ? `${label}: ${format(parseISO(value), 'PPP')}. Change`
-          : `${label}: not set. Set date`,
-      )}
-    </View>
+          })
+        }
+      />
+    </FieldRow>
   );
 }
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-    minHeight: 48,
-  },
   stack: {
-    gap: Spacing.two,
+    gap: Space.s,
   },
   actions: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: Spacing.two,
-  },
-  button: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Radius.tag,
-    borderWidth: 1.5,
+    flexWrap: 'wrap',
+    gap: Space.s,
   },
 });

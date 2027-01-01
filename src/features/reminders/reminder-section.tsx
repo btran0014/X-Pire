@@ -1,13 +1,15 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Linking, StyleSheet, Switch, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { Chip } from '@/components/chip';
-import { ThemedText } from '@/components/themed-text';
-import { Panel } from '@/components/placeholder-card';
+import { Field, FieldRow } from '@/components/field';
+import { Notice } from '@/components/message';
+import { Section } from '@/components/screen';
+import { Segments } from '@/components/segments';
+import { AppText } from '@/components/text';
 import { TimeField } from '@/components/time-field';
-import { Spacing } from '@/constants/theme';
+import { Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { DAYS_BEFORE_OPTIONS } from './plan';
@@ -26,7 +28,8 @@ type Status = { scheduled: number; permission: PermissionState };
 
 const daysLabel = (d: number) => (d === 0 ? 'Day of' : d === 1 ? '1 day' : `${d} days`);
 
-export function ReminderSettingsCard() {
+/** Settings: whether, when and how early to be reminded. */
+export function ReminderSection() {
   const theme = useTheme();
   const queryClient = useQueryClient();
   const settings = useReminderSettings();
@@ -44,11 +47,11 @@ export function ReminderSettingsCard() {
 
   if (!remindersSupported) {
     return (
-      <Card title="Reminders">
-        <ThemedText type="small" themeColor="textSecondary">
+      <Section title="Reminders">
+        <AppText>
           Expiry reminders work in the phone app. They aren&apos;t available in the web preview.
-        </ThemedText>
-      </Card>
+        </AppText>
+      </Section>
     );
   }
   if (!settings.data) return null;
@@ -63,70 +66,62 @@ export function ReminderSettingsCard() {
   };
 
   return (
-    <Card title="Reminders">
-      <View style={styles.rowBetween}>
-        <ThemedText type="smallBold" style={styles.flex}>
-          Remind me before food expires
-        </ThemedText>
+    <Section title="Reminders">
+      <FieldRow label="Remind me before food expires">
         <Switch
           value={current.enabled}
           onValueChange={(enabled) => update({ enabled })}
-          trackColor={{ true: theme.tint, false: theme.textSecondary }}
-          ios_backgroundColor={theme.textSecondary}
-          thumbColor="#FFFFFF"
+          trackColor={{ true: theme.rimFresh, false: theme.outline }}
+          ios_backgroundColor={theme.outline}
+          thumbColor={theme.dish}
           accessibilityLabel="Expiry reminders"
         />
-      </View>
+      </FieldRow>
 
       {current.enabled ? (
-        <>
+        <View style={styles.settings}>
           <TimeField
-            label="At"
+            label="Time of day"
             hour={current.hour}
             minute={current.minute}
             onChange={(hour, minute) => update({ hour, minute })}
           />
-          <View style={styles.field}>
-            <ThemedText type="smallBold">Heads-up before the expiry day</ThemedText>
-            <View style={styles.chips}>
-              {DAYS_BEFORE_OPTIONS.map((d) => (
-                <Chip
-                  key={d}
-                  label={daysLabel(d)}
-                  selected={current.daysBefore === d}
-                  onPress={() => update({ daysBefore: d })}
-                />
-              ))}
-            </View>
-            <ThemedText type="small" themeColor="textSecondary">
-              {current.daysBefore === 0
+          <Field
+            label="How early"
+            hint={
+              current.daysBefore === 0
                 ? 'You’ll get one reminder, on the day each item expires.'
-                : `You’ll get a reminder ${daysLabel(current.daysBefore).toLowerCase()} before, and again on the day.`}
-            </ThemedText>
-          </View>
+                : `You’ll get a reminder ${daysLabel(current.daysBefore).toLowerCase()} before, and again on the day.`
+            }>
+            <Segments
+              label="How early"
+              options={DAYS_BEFORE_OPTIONS.map((d) => ({ value: d, label: daysLabel(d) }))}
+              value={current.daysBefore}
+              onChange={(daysBefore) => update({ daysBefore })}
+            />
+          </Field>
 
           {permission && permission !== 'granted' ? (
-            <View style={styles.field}>
-              <ThemedText type="small" themeColor="text">
+            <>
+              <Notice announce={false}>
                 {permission === 'denied'
                   ? 'Notifications are turned off for this app in your phone’s settings.'
                   : 'X-Pire needs permission to send notifications.'}
-              </ThemedText>
+              </Notice>
               <Button
                 label={permission === 'denied' ? 'Open phone settings' : 'Allow notifications'}
                 icon="bell-outline"
-                variant="secondary"
                 onPress={() => void askPermission()}
               />
-            </View>
+            </>
           ) : null}
 
           {permission === 'granted' ? (
-            <ThemedText type="small" themeColor="textSecondary">
+            <AppText variant="detail" color="textSecondary">
               {status.data?.scheduled
                 ? `${status.data.scheduled} upcoming reminder${status.data.scheduled === 1 ? '' : 's'} scheduled.`
                 : 'No reminders due yet. Add items to get reminders.'}
-            </ThemedText>
+            </AppText>
           ) : null}
 
           <Button
@@ -140,32 +135,14 @@ export function ReminderSettingsCard() {
               });
             }}
           />
-        </>
+        </View>
       ) : null}
-    </Card>
+    </Section>
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
-  return <Panel title={title}>{children}</Panel>;
-}
-
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  rowBetween: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-  },
-  field: {
-    gap: Spacing.two,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.two,
+  settings: {
+    gap: Space.l,
   },
 });

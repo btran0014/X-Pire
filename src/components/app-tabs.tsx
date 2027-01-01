@@ -1,15 +1,16 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Tabs } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
+import { Icon, type IconName } from './icon';
 
+/** The app's sections. Add a tab: a file in src/app/(tabs) and a line here. */
 const TABS: { name: string; title: string; icon: IconName; iconActive: IconName }[] = [
-  { name: 'index', title: 'Fridge', icon: 'fridge-outline', iconActive: 'fridge' },
-  { name: 'scan', title: 'Scan', icon: 'line-scan', iconActive: 'line-scan' },
+  { name: 'index', title: 'Kitchen', icon: 'pot-steam-outline', iconActive: 'pot-steam' },
+  { name: 'scan', title: 'Scan', icon: 'receipt-text-outline', iconActive: 'receipt-text' },
   { name: 'settings', title: 'Settings', icon: 'cog-outline', iconActive: 'cog' },
 ];
 
@@ -17,19 +18,22 @@ const TABS: { name: string; title: string; icon: IconName; iconActive: IconName 
 export default function AppTabs() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  // Android enlarges the labels with the phone's text size, so the bar grows with them.
+  const { fontScale } = useWindowDimensions();
+  const extra = Platform.OS === 'android' ? 18 * Math.max(0, fontScale - 1) : 0;
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: theme.tint,
+        tabBarActiveTintColor: theme.text,
         tabBarInactiveTintColor: theme.textSecondary,
         tabBarStyle: {
-          backgroundColor: theme.backgroundElement,
+          backgroundColor: theme.sheet,
           borderTopColor: theme.line,
           borderTopWidth: StyleSheet.hairlineWidth,
-          height: 64 + insets.bottom,
-          paddingTop: 6,
-          paddingBottom: insets.bottom + 6,
+          height: 72 + extra + insets.bottom,
+          paddingTop: Space.xs + 2,
+          paddingBottom: insets.bottom + Space.xs + 2,
         },
         tabBarLabelStyle: styles.label,
       }}>
@@ -39,12 +43,8 @@ export default function AppTabs() {
           name={tab.name}
           options={{
             title: tab.title,
-            tabBarIcon: ({ color, focused, size }) => (
-              <MaterialCommunityIcons
-                name={focused ? tab.iconActive : tab.icon}
-                color={color as string}
-                size={size}
-              />
+            tabBarIcon: ({ color, focused }) => (
+              <Icon name={focused ? tab.iconActive : tab.icon} color={color as string} size={26} />
             ),
           }}
         />
@@ -55,9 +55,8 @@ export default function AppTabs() {
 
 const styles = StyleSheet.create({
   label: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
   },
 });

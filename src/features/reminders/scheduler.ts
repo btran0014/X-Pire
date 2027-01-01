@@ -96,7 +96,7 @@ export async function sendTestNotification(): Promise<void> {
   });
 }
 
-/** Opens the Fridge tab when a reminder is tapped. Returns an unsubscribe function. */
+/** Opens the Kitchen tab when a reminder is tapped. Returns an unsubscribe function. */
 export function onReminderTapped(handler: () => void): () => void {
   const subscription = Notifications.addNotificationResponseReceivedListener(() => handler());
   return () => subscription.remove();

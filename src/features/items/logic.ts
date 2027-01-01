@@ -26,7 +26,7 @@ const SECTION_ORDER: ExpiryStatus[] = ['expired', 'expiringSoon', 'fresh'];
 /**
  * Groups active items into Expired / Expiring soon / Fresh, soonest expiry first,
  * optionally filtered to one storage location. Empty sections are left out, and so are
- * items past the grace period (they are on their way out of the fridge).
+ * items past the grace period (they are on their way out of the kitchen).
  */
 export function groupItems(
   items: readonly Item[],
@@ -51,34 +51,25 @@ export function groupItems(
   }));
 }
 
-/** One entry in the fridge list: a section note or an item. */
-export type ShelfRow =
-  | { kind: 'header'; key: string; title: string; note: string }
-  | { kind: 'item'; key: string; item: Item };
+/** What the Kitchen screen shows: the dishes on the door, then the list inside. */
+export type KitchenShelves = {
+  /** Expired and expiring soon, soonest first. */
+  eatFirst: Item[];
+  /** Everything else, soonest first. */
+  rest: Item[];
+};
 
-/**
- * Flattens sections into list rows. Only the Expired section gets a header, which says
- * that those items leave the fridge on their own after the grace day.
- */
-export function shelfRows(sections: readonly ItemSection[]): ShelfRow[] {
-  return sections.flatMap((section): ShelfRow[] => {
-    const items = section.data.map((item): ShelfRow => ({ kind: 'item', key: item.id, item }));
-    if (section.status !== 'expired') return items;
-    return [
-      {
-        kind: 'header',
-        key: 'header-expired',
-        title: section.title,
-        note: 'These leave your fridge tomorrow, marked as thrown out.',
-      },
-      ...items,
-    ];
-  });
+export function kitchenShelves(sections: readonly ItemSection[]): KitchenShelves {
+  const of = (status: ExpiryStatus) => sections.find((s) => s.status === status)?.data ?? [];
+  return {
+    eatFirst: [...of('expired'), ...of('expiringSoon')],
+    rest: of('fresh'),
+  };
 }
 
 /**
  * Expired items stay in the Expired section for this many days after their date, so the
- * user sees what went off before it leaves the fridge on its own.
+ * user sees what went off before it leaves the kitchen on its own.
  */
 export const EXPIRED_GRACE_DAYS = 1;
 

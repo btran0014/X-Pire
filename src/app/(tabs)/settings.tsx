@@ -1,11 +1,10 @@
 import Constants from 'expo-constants';
 
-import { Panel } from '@/components/placeholder-card';
-import { Screen } from '@/components/screen';
 import { OffCredit } from '@/components/off-credit';
-import { ThemedText } from '@/components/themed-text';
-import { AccountCard } from '@/features/account/account-card';
-import { ReminderSettingsCard } from '@/features/reminders/reminder-settings-card';
+import { DoorHeader, Section, SheetScreen } from '@/components/screen';
+import { AppText } from '@/components/text';
+import { AccountSection } from '@/features/account/account-section';
+import { ReminderSection } from '@/features/reminders/reminder-section';
 import { useAuth } from '@/providers/auth-provider';
 
 export default function SettingsScreen() {
@@ -14,18 +13,20 @@ export default function SettingsScreen() {
   const user = state.status === 'signedIn' ? state.session.user : null;
 
   return (
-    <Screen title="Settings">
-      <AccountCard />
-      <ReminderSettingsCard />
-      <Panel
-        title="Data sources"
-        body="Shelf-life estimates: USDA FSIS FoodKeeper (public domain). Receipt reading: Google Gemini."
-      />
-      <OffCredit label="Product data and photos: Open Food Facts, under the Open Database License (ODbL); photos CC BY-SA." />
-      <ThemedText type="small" themeColor="textSecondary">
-        X-Pire {version}
-        {user ? ` · user ${user.id.slice(0, 8)}` : ''}
-      </ThemedText>
-    </Screen>
+    <SheetScreen header={<DoorHeader title="Settings" />}>
+      <AccountSection />
+      <ReminderSection />
+      <Section title="Data sources">
+        <AppText>
+          Shelf-life estimates: USDA FSIS FoodKeeper (public domain). Receipt reading: Google
+          Gemini.
+        </AppText>
+        <OffCredit label="Product data and photos: Open Food Facts, under the Open Database License (ODbL); photos CC BY-SA." />
+        <AppText variant="detail" color="textSecondary">
+          X-Pire {version}
+          {user ? ` · user ${user.id.slice(0, 8)}` : ''}
+        </AppText>
+      </Section>
+    </SheetScreen>
   );
 }

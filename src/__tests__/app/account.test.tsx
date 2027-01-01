@@ -45,19 +45,19 @@ describe('Account', () => {
     await fireEvent.press(screen.getByRole('button', { name: /^Sign in/ }));
     expect(await screen.findByText(`Signed in as ${MY_EMAIL}.`)).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByLabelText(/Fridge/));
+    await fireEvent.press(screen.getByLabelText(/Kitchen/));
     expect(await screen.findByText('My cheese')).toBeOnTheScreen();
     expect(screen.queryByText('Guest bread')).toBeNull();
     alert.mockRestore();
   });
 
-  appTest('signing out leaves other phones signed in and starts an empty fridge', async () => {
+  appTest('signing out leaves other phones signed in and starts an empty kitchen', async () => {
     const alert = confirmDialogs();
     await startSignIn();
     await fireEvent.press(screen.getByRole('button', { name: /^Sign in/ }));
     await fireEvent.press(await screen.findByRole('button', { name: /Sign out/ }));
 
-    // Back to a guest, on the Fridge tab again.
+    // Back to a guest, on the Kitchen tab again.
     expect(await screen.findByText('Guest bread')).toBeOnTheScreen();
     expect(screen.queryByText('My cheese')).toBeNull();
     expect(fakeBackend().calls.find((c) => c.name === 'auth.signOut')?.args).toEqual({

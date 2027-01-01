@@ -1,0 +1,10 @@
+appId: com.xpire.app
+name: See the details behind the info button
+---
+- runFlow: ../subflows/fresh-start.yaml
+- runFlow: ../subflows/add-milk.yaml
+- tapOn: 'More about Milk.*'
+- assertVisible: 'USDA estimate'
+- takeScreenshot: item-info
+- tapOn: 'Close'
+- assertNotVisible: 'USDA estimate'

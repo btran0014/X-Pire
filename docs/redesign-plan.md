@@ -378,4 +378,5 @@ app.json, .env.example
 3. **Receipt photos: not stored.** The shrunken photo is sent to the edge function and Gemini for reading, then discarded.
 4. **Product data: Open Food Facts**, called from the phone and stored on each item; barcode scan is the only exact path,
    receipt text gives likely matches, emoji is the fallback.
-5. **App icon:** generated as several options with Gemini; you pick one in Phase 7.
+5. **App icon:** generated as several options with Gemini; you pick one in Phase 7. Replaced by the bowls logo together with the
+   whole interface: see [ui-guide.md](ui-guide.md).

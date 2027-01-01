@@ -1,107 +1,111 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
-import {
-  ActivityIndicator,
-  BackHandler,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  View,
-} from 'react-native';
-import Animated, {
-  FadeIn,
-  FadeOut,
-  LayoutAnimationConfig,
-  LinearTransition,
-  useReducedMotion,
-} from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useMemo, useState } from 'react';
+import { BackHandler, RefreshControl, StyleSheet, View } from 'react-native';
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
-import { AisleTabs, type AisleTab } from '@/components/aisle-tabs';
 import { Button } from '@/components/button';
-import { Icon } from '@/components/icon';
-import { ThemedText } from '@/components/themed-text';
-import { MaxContentWidth, Radius, Spacing, TouchTarget } from '@/constants/theme';
+import { IconButton } from '@/components/icon-button';
+import { Message, Notice } from '@/components/message';
+import { OffCredit } from '@/components/off-credit';
+import {
+  BottomBar,
+  DoorArea,
+  DoorBackdrop,
+  DoorHeader,
+  SheetRow,
+  SheetTop,
+} from '@/components/screen';
+import { Segments, type Segment } from '@/components/segments';
+import { AppText } from '@/components/text';
+import { TextButton } from '@/components/text-button';
+import { Space } from '@/constants/theme';
+import { EatFirst } from '@/features/items/eat-first';
+import { KitchenSkeleton } from '@/features/items/kitchen-skeleton';
 import { useActiveItems, useDeleteItems, useUpdateItems } from '@/features/items/hooks';
+import { ItemInfo } from '@/features/items/item-info';
+import type { Selection } from '@/features/items/item-press';
 import { ItemRow } from '@/features/items/item-row';
-import { groupItems, isPastGrace, shelfRows, type ShelfRow } from '@/features/items/logic';
+import { kitchenShelves, groupItems, isPastGrace } from '@/features/items/logic';
 import {
   STORAGE_LABELS,
   STORAGE_LOCATIONS,
+  type Item,
   type ItemStatus,
   type StorageLocation,
 } from '@/features/items/types';
+import { useSettleMotion } from '@/hooks/use-settle-motion';
 import { useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
 import { confirm } from '@/lib/confirm';
-import { daysUntil } from '@/lib/dates';
 import { describeError } from '@/lib/errors';
 
-type Aisle = StorageLocation | 'all';
+type Place = StorageLocation | 'all';
 
-// The one authored motion: rows settle into place as items are used up or added.
-// Reduce Motion (Android: "Remove animations") turns all three off by not passing them at all:
-// with ReduceMotion.System instead, a newly added row stayed invisible on Android.
-const motion = {
-  layout: LinearTransition.duration(220),
-  entering: FadeIn.duration(180),
-  exiting: FadeOut.duration(160),
-};
-const still = { layout: undefined, entering: undefined, exiting: undefined };
-
-export default function FridgeScreen() {
+export default function KitchenScreen() {
   const theme = useTheme();
   const today = useToday();
-  const { layout, entering, exiting } = useReducedMotion() ? still : motion;
+  const motion = useSettleMotion();
   const items = useActiveItems();
   const updateMany = useUpdateItems();
   const deleteMany = useDeleteItems();
-  const [aisle, setAisle] = useState<Aisle>('all');
+  const [place, setPlace] = useState<Place>('all');
   /** Ids ticked in select mode; null when not selecting. */
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
+
+  /** The item whose "i" was tapped. */
+  const [infoId, setInfoId] = useState<string | null>(null);
 
   // Items past the grace day are on their way out, so they aren't counted or shown.
   const all = useMemo(
     () => (items.data ?? []).filter((i) => !isPastGrace(i, today)),
     [items.data, today],
   );
-  const rows = useMemo(
-    () => shelfRows(groupItems(all, { today, storage: aisle === 'all' ? null : aisle })),
-    [all, aisle, today],
+  const { eatFirst, rest } = useMemo(
+    () => kitchenShelves(groupItems(all, { today, storage: place === 'all' ? null : place })),
+    [all, place, today],
   );
-  const visibleIds = useMemo(
-    () => rows.flatMap((row) => (row.kind === 'item' ? [row.item.id] : [])),
-    [rows],
+  const visibleIds = useMemo(() => [...eatFirst, ...rest].map((i) => i.id), [eatFirst, rest]);
+  const urgent = useMemo(
+    () => kitchenShelves(groupItems(all, { today })).eatFirst.length,
+    [all, today],
   );
   const total = all.length;
-  // Select mode ends by itself when the fridge empties out, and stays off when it fills again.
+  // Select mode ends by itself when the kitchen empties out, and stays off when it fills again.
   if (selected !== null && total === 0) setSelected(null);
   const selecting = selected !== null && total > 0;
-  const dueThisWeek = all.filter((i) => daysUntil(i.expires_on, today) <= 7).length;
 
-  const tabs: AisleTab<Aisle>[] = [
-    { value: 'all', label: 'All', count: total },
+  const places: Segment<Place>[] = [
+    { value: 'all' as const, label: 'All', count: total },
     ...STORAGE_LOCATIONS.map((loc) => ({
       value: loc,
       label: STORAGE_LABELS[loc],
       count: all.filter((i) => i.storage === loc).length,
     })),
-  ];
+  ].map(({ value, label, count: n }) => ({
+    value,
+    label,
+    detail: String(n),
+    accessibilityLabel: `${label}, ${countItems(n)}`,
+  }));
 
   const stopSelecting = useCallback(() => setSelected(null), []);
-  const startSelecting = useCallback((id: string) => setSelected(new Set([id])), []);
-  const toggle = useCallback(
-    (id: string) =>
-      setSelected((old) => {
-        const next = new Set(old ?? []);
-        if (next.has(id)) next.delete(id);
-        else next.add(id);
-        return next;
-      }),
-    [],
+  const selection: Selection = useMemo(
+    () => ({
+      selecting,
+      isSelected: (id) => selected?.has(id) ?? false,
+      start: (id) => setSelected(new Set([id])),
+      toggle: (id) =>
+        setSelected((old) => {
+          const next = new Set(old ?? []);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return next;
+        }),
+    }),
+    [selected, selecting],
   );
 
-  // Only ticked items that are still on screen count (e.g. after switching aisles).
+  // Only ticked items that are still on screen count (e.g. after switching storage).
   const chosen = useMemo(
     () => (selected ? visibleIds.filter((id) => selected.has(id)) : []),
     [selected, visibleIds],
@@ -123,14 +127,21 @@ export default function FridgeScreen() {
 
   // The spinner is for the user's own pull, not for refreshes in the background.
   const [pulled, setPulled] = useState(false);
-  const onPull = () => {
-    setPulled(true);
-    void items.refetch().finally(() => setPulled(false));
-  };
+  const refreshControl = (
+    <RefreshControl
+      refreshing={pulled}
+      onRefresh={() => {
+        setPulled(true);
+        void items.refetch().finally(() => setPulled(false));
+      }}
+      tintColor={theme.onDoor}
+      colors={[theme.action]}
+      progressBackgroundColor={theme.sheet}
+    />
+  );
 
   const [bulkError, setBulkError] = useState<string | null>(null);
   const count = chosen.length;
-  const itemsWord = `${count} item${count === 1 ? '' : 's'}`;
 
   const setStatus = (status: ItemStatus) => {
     setBulkError(null);
@@ -143,7 +154,7 @@ export default function FridgeScreen() {
 
   const onDelete = async () => {
     const ok = await confirm(
-      `Delete ${itemsWord}?`,
+      `Delete ${countItems(count)}?`,
       'They will be removed permanently. To keep them in your history, use "Used it up" or "Threw out" instead.',
       'Delete',
     );
@@ -156,329 +167,231 @@ export default function FridgeScreen() {
   };
 
   let summary = 'Nothing tracked yet';
-  if (total > 0) {
-    summary = `${total} item${total === 1 ? '' : 's'}`;
-    summary +=
-      dueThisWeek > 0
-        ? ` · ${dueThisWeek} need${dueThisWeek === 1 ? 's' : ''} you this week`
-        : ' · all fresh';
+  if (items.isPending) summary = 'Loading your food…';
+  else if (total > 0) {
+    summary = `${countItems(total)}, ${urgent > 0 ? `${urgent} to eat first` : 'nothing urgent'}`;
   }
-  if (selecting) summary = count > 0 ? `${itemsWord} selected` : 'Tap items to select them';
+  if (selecting) summary = count > 0 ? `${countItems(count)} selected` : 'Tap items to select them';
 
-  let empty: ReactElement | undefined;
-  if (items.isPending) {
-    empty = <ActivityIndicator color={theme.tint} style={styles.spinner} />;
-  } else if (items.isError) {
-    empty = (
-      <View style={styles.empty}>
-        <ThemedText themeColor="danger" style={styles.centerText}>
-          {describeError(items.error, "Couldn't load your items.")}
-        </ThemedText>
-        <Button label="Try again" variant="secondary" onPress={() => void items.refetch()} />
-      </View>
-    );
-  } else if (total === 0) {
-    empty = (
-      <View style={styles.empty}>
-        <ThemedText type="title" style={styles.centerText}>
-          Nothing on the shelf
-        </ThemedText>
-        <ThemedText themeColor="textSecondary" style={styles.centerText}>
-          Scan your grocery receipt and every line gets a use-by tag. Or add one thing by hand.
-        </ThemedText>
-        <Button
-          label="Add by hand"
-          icon="pencil-plus-outline"
-          variant="secondary"
-          onPress={() => router.push('/item/new')}
-        />
-      </View>
-    );
-  } else if (rows.length === 0) {
-    empty = (
-      <View style={styles.empty}>
-        <ThemedText themeColor="textSecondary" style={styles.centerText}>
-          Nothing in the {STORAGE_LABELS[aisle as StorageLocation].toLowerCase()}.
-        </ThemedText>
-      </View>
+  const header = (
+    <DoorHeader
+      title={selecting ? 'Select' : 'Kitchen'}
+      summary={summary}
+      actions={
+        selecting ? (
+          <>
+            <TextButton
+              label={allChosen ? 'Clear' : 'Select all'}
+              color="onDoor"
+              onPress={() => setSelected(new Set(allChosen ? [] : visibleIds))}
+            />
+            <TextButton label="Cancel" color="onDoor" onPress={stopSelecting} />
+          </>
+        ) : (
+          <>
+            {total > 0 ? (
+              <IconButton
+                icon="checkbox-multiple-marked-outline"
+                label="Select"
+                color="onDoor"
+                onPress={() => setSelected(new Set())}
+              />
+            ) : null}
+            <IconButton
+              icon="plus"
+              label="Add an item by hand"
+              color="onDoor"
+              onPress={() => router.push('/item/new')}
+            />
+          </>
+        )
+      }
+    />
+  );
+
+  if (total === 0) {
+    return (
+      <DoorBackdrop>
+        {header}
+        {items.isPending ? (
+          <KitchenSkeleton />
+        ) : items.isError ? (
+          <Message
+            title="Couldn't load your kitchen"
+            body={describeError(items.error, "Couldn't load your items.")}
+            refreshControl={refreshControl}>
+            <Button label="Try again" onPress={() => void items.refetch()} />
+          </Message>
+        ) : (
+          <Message
+            mark
+            title="Your kitchen is empty"
+            body="Scan a grocery receipt and its foods come back with suggested use-by dates."
+            refreshControl={refreshControl}>
+            <Button
+              label="Scan a receipt"
+              icon="receipt-text-outline"
+              onPress={() => router.push('/scan')}
+            />
+            <Button
+              label="Add by hand"
+              icon="plus"
+              variant="secondary"
+              onPress={() => router.push('/item/new')}
+            />
+          </Message>
+        )}
+        {bulkError ? <BulkError message={bulkError} /> : null}
+      </DoorBackdrop>
     );
   }
 
   return (
-    <View style={[styles.flex, { backgroundColor: theme.background }]}>
-      <SafeAreaView
-        edges={['top', 'left', 'right']}
-        style={[
-          styles.headerBand,
-          { backgroundColor: theme.backgroundElement, borderColor: theme.line },
-        ]}>
-        <View style={styles.header}>
-          <View style={styles.titleRow}>
-            <View style={styles.flex}>
-              <ThemedText type="display" accessibilityRole="header">
-                {selecting ? 'Select' : 'Fridge'}
-              </ThemedText>
-              <ThemedText themeColor="textSecondary" accessibilityLiveRegion="polite">
-                {summary}
-              </ThemedText>
-            </View>
-            {selecting ? (
-              <View style={styles.selectActions}>
-                <TextButton
-                  label={allChosen ? 'Clear' : 'Select all'}
-                  onPress={() => setSelected(new Set(allChosen ? [] : visibleIds))}
-                />
-                <TextButton label="Cancel" onPress={stopSelecting} />
-              </View>
-            ) : (
-              <View style={styles.selectActions}>
-                {total > 0 ? (
-                  <TextButton label="Select" onPress={() => setSelected(new Set())} />
-                ) : null}
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Add an item by hand"
-                  onPress={() => router.push('/item/new')}
-                  style={({ pressed }) => [
-                    styles.addButton,
-                    { borderColor: theme.line, opacity: pressed ? 0.6 : 1 },
-                  ]}>
-                  <Icon name="plus" size={26} color={theme.text} />
-                </Pressable>
-              </View>
+    <DoorBackdrop>
+      {header}
+      <View style={styles.flex}>
+        {/* Food already in the kitchen appears as it is; only food added later fades in. */}
+        <LayoutAnimationConfig skipEntering>
+          <Animated.FlatList
+            style={styles.flex}
+            data={rest}
+            keyExtractor={(item: Item) => item.id}
+            extraData={selection}
+            renderItem={({ item }: { item: Item }) => (
+              <Animated.View entering={motion.entering}>
+                <SheetRow>
+                  <ItemRow item={item} selection={selection} onInfo={setInfoId} />
+                </SheetRow>
+              </Animated.View>
             )}
-          </View>
-        </View>
-        {total > 0 ? (
-          <View style={styles.tabs}>
-            <AisleTabs tabs={tabs} value={aisle} onChange={setAisle} />
-          </View>
-        ) : null}
-      </SafeAreaView>
-
-      {/* Rows already on the shelf appear as they are; only items added later fade in. */}
-      <LayoutAnimationConfig key={aisle} skipEntering>
-        <Animated.FlatList
-          style={styles.flex}
-          data={rows}
-          keyExtractor={(row: ShelfRow) => row.key}
-          extraData={selected}
-          renderItem={({ item: row }: { item: ShelfRow }) =>
-            row.kind === 'header' ? (
-              <Animated.View entering={entering} exiting={exiting} style={styles.sectionHeader}>
-                <ThemedText
-                  type="small"
-                  accessibilityRole="header"
-                  style={[styles.sectionTitle, { color: theme.expired }]}>
-                  {row.title}
-                </ThemedText>
-                <ThemedText type="small" themeColor="textSecondary">
-                  {row.note}
-                </ThemedText>
-              </Animated.View>
-            ) : (
-              <Animated.View entering={entering} exiting={exiting}>
-                <ItemRow
-                  item={row.item}
-                  showStorage={aisle === 'all'}
-                  selecting={selecting}
-                  selected={selecting && (selected?.has(row.item.id) ?? false)}
-                  onToggle={toggle}
-                  onStartSelecting={startSelecting}
-                />
-              </Animated.View>
-            )
-          }
-          itemLayoutAnimation={layout}
-          ListEmptyComponent={empty}
-          ItemSeparatorComponent={Separator}
-          contentContainerStyle={styles.list}
-          refreshControl={
-            <RefreshControl
-              refreshing={pulled}
-              onRefresh={onPull}
-              tintColor={theme.tint}
-              colors={[theme.tint]}
-            />
-          }
-        />
-      </LayoutAnimationConfig>
-
-      <View style={styles.scanDock}>
-        {bulkError && !selecting ? (
-          <ThemedText themeColor="danger" style={[styles.centerText, styles.bulkError]}>
-            {bulkError}
-          </ThemedText>
-        ) : null}
-        {selecting ? (
-          <View style={styles.bulkRow}>
-            <View style={styles.flex}>
-              <Button
-                label="Used it up"
-                icon="check"
-                variant="secondary"
-                disabled={count === 0}
-                onPress={() => setStatus('consumed')}
-              />
-            </View>
-            <View style={styles.flex}>
-              <Button
-                label="Threw out"
-                icon="trash-can-outline"
-                variant="secondary"
-                disabled={count === 0}
-                onPress={() => setStatus('discarded')}
-              />
-            </View>
-          </View>
-        ) : null}
-        {selecting ? (
-          <Button
-            label={count > 0 ? `Delete ${itemsWord}` : 'Delete'}
-            icon="delete-outline"
-            variant="danger"
-            disabled={count === 0}
-            onPress={onDelete}
+            itemLayoutAnimation={motion.layout}
+            ListHeaderComponent={
+              <>
+                {eatFirst.length > 0 ? (
+                  <DoorArea>
+                    <EatFirst
+                      items={eatFirst}
+                      selection={selection}
+                      motion={motion}
+                      onInfo={setInfoId}
+                    />
+                  </DoorArea>
+                ) : null}
+                <SheetTop>
+                  <Segments
+                    kind="tabs"
+                    label="Show food from"
+                    options={places}
+                    value={place}
+                    onChange={setPlace}
+                  />
+                </SheetTop>
+              </>
+            }
+            ListEmptyComponent={
+              <SheetRow>
+                <AppText color="textSecondary" center style={styles.nothingHere}>
+                  {nothingHere(place, eatFirst.length > 0)}
+                </AppText>
+              </SheetRow>
+            }
+            contentContainerStyle={styles.list}
+            // The sheet reaches the bottom of the screen even when the list is short.
+            ListFooterComponent={
+              <SheetRow>
+                {all.some((i) => i.image_url) ? (
+                  <OffCredit label="Product photos: Open Food Facts (CC BY-SA)" />
+                ) : null}
+              </SheetRow>
+            }
+            ListFooterComponentStyle={[styles.listEnd, { backgroundColor: theme.sheet }]}
+            refreshControl={refreshControl}
           />
-        ) : (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/scan')}
-            style={({ pressed }) => [
-              styles.scanBar,
-              { backgroundColor: theme.tint, transform: [{ scale: pressed ? 0.985 : 1 }] },
-            ]}>
-            <Icon name="receipt-text-outline" size={22} color={theme.onTint} />
-            <ThemedText type="default" style={[styles.scanText, { color: theme.onTint }]}>
-              Scan a receipt
-            </ThemedText>
-          </Pressable>
+        </LayoutAnimationConfig>
+        {selecting ? null : (
+          <View style={styles.float} pointerEvents="box-none">
+            <Button
+              label="Scan receipt"
+              icon="receipt-text-outline"
+              floating
+              onPress={() => router.push('/scan')}
+            />
+          </View>
         )}
       </View>
-    </View>
+
+      <ItemInfo item={all.find((i) => i.id === infoId) ?? null} onClose={() => setInfoId(null)} />
+      {bulkError && !selecting ? <BulkError message={bulkError} /> : null}
+      {selecting ? (
+        <BottomBar insetBottom={false}>
+          <View style={styles.bulk}>
+            <Button
+              label="Used it up"
+              icon="check"
+              grow
+              disabled={count === 0}
+              onPress={() => setStatus('consumed')}
+            />
+            <Button
+              label="Threw out"
+              icon="trash-can-outline"
+              variant="secondary"
+              grow
+              disabled={count === 0}
+              onPress={() => setStatus('discarded')}
+            />
+          </View>
+          <Button
+            label={count > 0 ? `Delete ${countItems(count)}` : 'Delete'}
+            variant="danger"
+            disabled={count === 0}
+            onPress={() => void onDelete()}
+          />
+        </BottomBar>
+      ) : null}
+    </DoorBackdrop>
   );
 }
 
-function Separator() {
-  return <View style={styles.separator} />;
-}
-
-/** A plain word button for the select-mode header. */
-function TextButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const theme = useTheme();
+function BulkError({ message }: { message: string }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      hitSlop={8}
-      style={({ pressed }) => [styles.textButton, { opacity: pressed ? 0.6 : 1 }]}>
-      <ThemedText style={[styles.textButtonLabel, { color: theme.tint }]}>{label}</ThemedText>
-    </Pressable>
+    <BottomBar insetBottom={false}>
+      <Notice tone="danger">{message}</Notice>
+    </BottomBar>
   );
+}
+
+const countItems = (n: number) => `${n} item${n === 1 ? '' : 's'}`;
+
+function nothingHere(place: Place, hasEatFirst: boolean): string {
+  if (place === 'all') return 'That’s everything. Nothing else is in there.';
+  const name = STORAGE_LABELS[place].toLowerCase();
+  return hasEatFirst ? `Nothing else in the ${name}.` : `Nothing in the ${name}.`;
 }
 
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  headerBand: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  header: {
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-    paddingBottom: Spacing.two,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.three,
-  },
-  addButton: {
-    width: TouchTarget,
-    height: TouchTarget,
-    borderRadius: Radius.label,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabs: {
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-  },
   list: {
-    padding: Spacing.three,
-    paddingBottom: Spacing.four,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
+    flexGrow: 1,
   },
-  separator: {
-    height: 10,
+  listEnd: {
+    flexGrow: 1,
+    // Room for the floating button, so the last row can scroll clear of it.
+    paddingBottom: 96,
   },
-  selectActions: {
+  nothingHere: {
+    paddingVertical: Space.xxl,
+  },
+  float: {
+    position: 'absolute',
+    right: Space.l,
+    bottom: Space.l,
+  },
+  bulk: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  textButton: {
-    minHeight: TouchTarget,
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.two,
-  },
-  textButtonLabel: {
-    fontWeight: '700',
-  },
-  sectionHeader: {
-    gap: 2,
-    paddingHorizontal: Spacing.one,
-  },
-  sectionTitle: {
-    fontWeight: '800',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  bulkRow: {
-    flexDirection: 'row',
-    gap: Spacing.two,
-    marginBottom: Spacing.two,
-  },
-  bulkError: {
-    marginBottom: Spacing.two,
-  },
-  scanDock: {
-    paddingHorizontal: Spacing.three,
-    paddingBottom: Spacing.three,
-    width: '100%',
-    maxWidth: MaxContentWidth,
-    alignSelf: 'center',
-  },
-  scanBar: {
-    minHeight: 56,
-    borderRadius: Radius.panel - 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.two,
-  },
-  scanText: {
-    fontSize: 17,
-    fontWeight: '800',
-  },
-  spinner: {
-    marginTop: Spacing.five,
-  },
-  empty: {
-    alignItems: 'center',
-    gap: Spacing.three,
-    marginTop: Spacing.five,
-    paddingHorizontal: Spacing.four,
-  },
-  centerText: {
-    textAlign: 'center',
+    flexWrap: 'wrap',
+    gap: Space.s,
   },
 });

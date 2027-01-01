@@ -5,8 +5,8 @@ tags: [smoke]
 - runFlow: ../subflows/fresh-start.yaml
 - tapOn: '.*Add by hand.*'
 - scrollUntilVisible:
-    element: '.*Add to fridge.*'
-- tapOn: '.*Add to fridge.*'
+    element: '.*Add to kitchen.*'
+- tapOn: '.*Add to kitchen.*'
 - scrollUntilVisible:
     element: 'Enter a name'
     direction: UP
