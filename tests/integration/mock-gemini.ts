@@ -1,10 +1,12 @@
 /// <reference types="node" />
 /**
- * A tiny stand-in for Google's Gemini API, used by the integration tests so parse-receipt
- * runs for real without paid calls. The edge function reaches it through GEMINI_API_BASE.
+ * A tiny stand-in for Google's Gemini API, used by the integration tests so the edge functions
+ * run for real without paid calls. They reach it through GEMINI_API_BASE.
  *
  * Which reply it gives is picked by the "photo": tests send base64 of a scenario name
- * (see `scenarioImage`), and the server decodes it from the request's inline_data.
+ * (see `scenarioImage`), and the server decodes it from the request's inline_data. A request with
+ * no photo is a question for the kitchen assistant: "scenario:busy" in the question picks a reply,
+ * and anything else gets `CHAT_REPLY`.
  */
 import { createServer, type Server } from 'node:http';
 
@@ -59,6 +61,9 @@ const LONG_NAMES_JSON = {
   ],
 };
 
+/** What the fake AI says, in the Markdown it was told not to use. */
+export const CHAT_REPLY = '**Use the spinach first.** It has the least time left.';
+
 const reply = (text: string) => ({ candidates: [{ content: { parts: [{ text }] } }] });
 
 export type MockGemini = {
@@ -83,9 +88,14 @@ export async function startMockGemini(
       });
       const data: string =
         body?.contents?.[0]?.parts?.find((p: any) => p.inline_data)?.inline_data?.data ?? '';
-      const scenario = Buffer.from(data, 'base64')
-        .toString()
-        .replace(/^scenario:/, '') as Scenario;
+      const question: string = body?.contents?.at(-1)?.parts?.[0]?.text ?? '';
+      const scenario = (
+        data
+          ? Buffer.from(data, 'base64')
+              .toString()
+              .replace(/^scenario:/, '')
+          : (/scenario:([\w-]+)/.exec(question)?.[1] ?? 'chat')
+      ) as Scenario | 'chat' | 'refused';
       const send = (status: number, payload: unknown) => {
         res.writeHead(status, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(payload));
@@ -106,6 +116,10 @@ export async function startMockGemini(
                 error: { code: 400, message: 'JSON mode is not enabled for this model.' },
               })
             : send(200, reply('```json\n' + JSON.stringify(RECEIPT_JSON) + '\n```'));
+        case 'chat':
+          return send(200, reply(CHAT_REPLY));
+        case 'refused':
+          return send(200, { promptFeedback: { blockReason: 'SAFETY' } });
         default:
           return send(200, reply(JSON.stringify(RECEIPT_JSON)));
       }

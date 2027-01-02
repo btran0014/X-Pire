@@ -1,13 +1,11 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { addDays, geminiText, RequestError } from '../../_shared/logic';
 import {
-  addDays,
   bestShelfLife,
   geminiRequestBody,
-  geminiText,
   MAX_IMAGE_BASE64_CHARS,
   parseModelOutput,
-  RequestError,
   RESPONSE_SCHEMA,
   stripHedge,
   toSuggestion,

@@ -1,7 +1,8 @@
 // Pure helpers for the parse-receipt edge function. No Deno or network APIs here,
 // so this file is unit-tested with Jest from the app (supabase/functions/**/__tests__).
 
-export type StorageLocation = 'fridge' | 'freezer' | 'pantry';
+import { addDays, isIsoDate, RequestError, type StorageLocation } from '../_shared/logic.ts';
+
 export type ExpirySource = 'ai' | 'foodkeeper' | 'manual';
 
 export const STORAGE: readonly StorageLocation[] = ['fridge', 'freezer', 'pantry'];
@@ -68,17 +69,6 @@ export function bestShelfLife(rows: readonly ShelfLifeRow[]): ShelfLifeRow | nul
   return rows.find((r) => r.name === top.name && r.min_days !== null) ?? top;
 }
 
-export class RequestError extends Error {
-  constructor(
-    public status: number,
-    public code: string,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
 export function validateRequest(body: unknown): ParseRequest {
@@ -99,22 +89,10 @@ export function validateRequest(body: unknown): ParseRequest {
   if (mimeType !== 'image/jpeg' && mimeType !== 'image/png') {
     throw new RequestError(400, 'bad_request', 'Image must be JPEG or PNG.');
   }
-  if (typeof purchasedOn !== 'string' || !ISO_DATE.test(purchasedOn) || !isRealDate(purchasedOn)) {
+  if (!isIsoDate(purchasedOn)) {
     throw new RequestError(400, 'bad_request', 'purchasedOn must be yyyy-mm-dd.');
   }
   return { image, mimeType, purchasedOn };
-}
-
-function isRealDate(iso: string): boolean {
-  const d = new Date(`${iso}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso;
-}
-
-/** Adds whole days to a calendar date (UTC arithmetic on dates only, so no time zone drift). */
-export function addDays(iso: string, days: number): string {
-  const d = new Date(`${iso}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
 }
 
 export const SYSTEM_PROMPT = `You read photos of grocery store receipts and list the food and drink that was bought.
@@ -227,14 +205,6 @@ export function geminiRequestBody(req: ParseRequest, mode: OutputMode) {
           },
         }),
   };
-}
-
-/** Pulls the model's text out of a generateContent response. */
-export function geminiText(response: unknown): string {
-  const parts = (response as { candidates?: { content?: { parts?: { text?: unknown }[] } }[] })
-    ?.candidates?.[0]?.content?.parts;
-  if (!Array.isArray(parts)) throw new RequestError(502, 'ai_bad_response', 'Empty AI response.');
-  return parts.map((p) => (typeof p.text === 'string' ? p.text : '')).join('');
 }
 
 /**

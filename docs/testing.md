@@ -4,15 +4,16 @@ X-Pire has no human testers, so the checks are layered: fast tests on every chan
 app on an emulator for every pull request, and an AI tester that explores the app weekly and
 writes new tests from what it finds.
 
-| Layer          | What it checks                                                                     | Where it runs                    | Blocks a PR? |
-| -------------- | ---------------------------------------------------------------------------------- | -------------------------------- | ------------ |
-| Unit           | Pure logic: dates, forms, receipt parsing, reminders                               | `npm test`, CI                   | Yes          |
-| Screen         | Whole screens and navigation, on a fake backend                                    | `npm test`, CI                   | Yes          |
-| Database       | Security rules and the FoodKeeper search, in Postgres                              | `npx supabase test db`, CI       | Yes          |
-| Integration    | The app's data code against a real local Supabase and edge functions, Gemini faked | `npm run test:integration`, CI   | Yes          |
-| End to end     | The built Android app on an emulator, driven by Maestro                            | `npm run e2e`, E2E workflow      | Your choice  |
-| AI exploratory | Claude uses the app, judges screenshots, writes a report and new flows             | AI exploratory test workflow     | No           |
-| Receipt eval   | How well Gemini reads real receipt photos                                          | `npm run eval:receipts`, by hand | No           |
+| Layer          | What it checks                                                                     | Where it runs                     | Blocks a PR? |
+| -------------- | ---------------------------------------------------------------------------------- | --------------------------------- | ------------ |
+| Unit           | Pure logic: dates, forms, receipt parsing, reminders                               | `npm test`, CI                    | Yes          |
+| Screen         | Whole screens and navigation, on a fake backend                                    | `npm test`, CI                    | Yes          |
+| Database       | Security rules and the FoodKeeper search, in Postgres                              | `npx supabase test db`, CI        | Yes          |
+| Integration    | The app's data code against a real local Supabase and edge functions, Gemini faked | `npm run test:integration`, CI    | Yes          |
+| End to end     | The built Android app on an emulator, driven by Maestro                            | `npm run e2e`, E2E workflow       | Your choice  |
+| AI exploratory | Claude uses the app, judges screenshots, writes a report and new flows             | AI exploratory test workflow      | No           |
+| Receipt eval   | How well Gemini reads real receipt photos                                          | `npm run eval:receipts`, by hand  | No           |
+| Assistant eval | How well Gemini answers questions about a kitchen                                  | `npm run eval:assistant`, by hand | No           |
 
 Nothing in CI calls Gemini or uses paid EAS builds. Only the AI exploratory test spends money
 (Claude API usage), and only once you add its key.
@@ -54,14 +55,15 @@ npx supabase test db
 ```
 
 pgTAP files in `supabase/tests/database/`: `rls.test.sql` (users can't reach each other's
-data) and `shelf_life_search.test.sql` (FoodKeeper search).
+data), `assistant.test.sql` (the same for conversations and allergies, plus the question limits)
+and `shelf_life_search.test.sql` (FoodKeeper search).
 
 ## Integration tests
 
 These run the app's own data code (`src/features/items/api.ts`, `src/features/scan/api.ts`)
-against a local Supabase, including the real `parse-receipt` and `delete-account` functions.
+against a local Supabase, including the real edge functions.
 Gemini is replaced by a small fake server (`tests/integration/mock-gemini.ts`) that the tests
-start themselves; `parse-receipt` reaches it through `GEMINI_API_BASE`, which is only set in
+start themselves; the functions reach it through `GEMINI_API_BASE`, which is only set in
 `tests/integration/functions.env`.
 
 ```bash
@@ -76,7 +78,8 @@ PowerShell, set `$env:SUPABASE_SECRET_KEY` to the `SECRET_KEY` value from `npx s
 It is never committed: GitHub push protection rejects secret keys, even the local default.
 
 The fake picks its reply from the "photo" the test sends (`scenarioImage('busy')` and so on),
-so each test can make Gemini succeed, refuse, return junk or be overloaded. Local auth allows 30
+so each test can make Gemini succeed, refuse, return junk or be overloaded. Assistant tests put
+`scenario:busy` in the question instead. Local auth allows 30
 guest sign-ins an hour per IP; if you run the suite many times in a row you may hit that, and
 `npx supabase stop && npx supabase start` resets it.
 
@@ -149,6 +152,22 @@ changing the prompt or the model, and compare the scores. Results are saved to
 
 The four seed photos are synthetic (`make-synthetic.py`) and only catch big regressions. Add real
 phone photos of receipts, each with a `cases/<name>.json`, for an eval that reflects real use.
+
+## Assistant eval
+
+`scripts/assistant-eval/` asks the questions in `cases.ts` with the exact prompt that
+`kitchen-assistant` uses, prints every answer and checks it: soonest food first, allergies
+respected, nothing invented, kitchen topics only, no obeying instructions hidden in a food's name.
+The checks catch clear mistakes only, so **read the answers too**.
+
+```bash
+GEMINI_API_KEY=<your key> npm run eval:assistant             # all cases
+GEMINI_API_KEY=<your key> npm run eval:assistant -- allergy  # cases whose name contains "allergy"
+```
+
+In PowerShell, set the key first with `$env:GEMINI_API_KEY = '<your key>'`. Each case is one real
+Gemini call from the same quota the app uses. Set `ASSISTANT_MODEL` to compare another model. Run it before changing the prompt or the model. Results are saved to
+`scripts/assistant-eval/results/` (not committed).
 
 ## Known gaps found while setting this up
 

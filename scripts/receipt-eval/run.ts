@@ -10,9 +10,9 @@
  * A case: { image, purchasedOn, isReceipt, items: [{ match: ["regex"], storage?, shelfLifeDays?: [min, max], quantity? }], notFood?: ["regex"] }
  * Every `match` pattern must be found in the returned name (case-insensitive) for a line to count.
  */
+import { geminiText } from '../../supabase/functions/_shared/logic.ts';
 import {
   geminiRequestBody,
-  geminiText,
   parseModelOutput,
   type ParsedLine,
 } from '../../supabase/functions/parse-receipt/logic.ts';

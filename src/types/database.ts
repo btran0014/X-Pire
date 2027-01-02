@@ -8,6 +8,89 @@ export type Database = {
   };
   public: {
     Tables: {
+      chat_conversations: {
+        Row: {
+          created_at: string;
+          id: string;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          title: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      chat_messages: {
+        Row: {
+          content: string;
+          conversation_id: string;
+          created_at: string;
+          id: string;
+          request_id: string;
+          role: string;
+          seq: number;
+          user_id: string;
+        };
+        Insert: {
+          content: string;
+          conversation_id: string;
+          created_at?: string;
+          id?: string;
+          request_id: string;
+          role: string;
+          seq?: never;
+          user_id: string;
+        };
+        Update: {
+          content?: string;
+          conversation_id?: string;
+          created_at?: string;
+          id?: string;
+          request_id?: string;
+          role?: string;
+          seq?: never;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'chat_messages_conversation_id_user_id_fkey';
+            columns: ['conversation_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'chat_conversations';
+            referencedColumns: ['id', 'user_id'];
+          },
+        ];
+      };
+      chat_usage: {
+        Row: {
+          created_at: string;
+          id: number;
+          user_id: string | null;
+        };
+        Insert: {
+          created_at?: string;
+          id?: never;
+          user_id?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          id?: never;
+          user_id?: string | null;
+        };
+        Relationships: [];
+      };
       items: {
         Row: {
           barcode: string | null;
@@ -76,6 +159,33 @@ export type Database = {
           },
         ];
       };
+      kitchen_preferences: {
+        Row: {
+          allergies: string[];
+          diet: string[];
+          dislikes: string[];
+          servings: number;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          allergies?: string[];
+          diet?: string[];
+          dislikes?: string[];
+          servings?: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          allergies?: string[];
+          diet?: string[];
+          dislikes?: string[];
+          servings?: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       receipts: {
         Row: {
           id: string;
@@ -141,6 +251,17 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      save_chat_turn: {
+        Args: {
+          p_answer: string;
+          p_conversation_id?: string;
+          p_question: string;
+          p_request_id: string;
+          p_title: string;
+          p_user_id: string;
+        };
+        Returns: string;
+      };
       search_shelf_life: {
         Args: {
           max_results?: number;
@@ -165,6 +286,14 @@ export type Database = {
           isOneToOne: false;
           isSetofReturn: true;
         };
+      };
+      take_chat_turn: {
+        Args: {
+          p_global_day_limit: number;
+          p_user_hour_limit: number;
+          p_user_id: string;
+        };
+        Returns: string;
       };
     };
     Enums: {

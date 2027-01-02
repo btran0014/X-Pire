@@ -28,6 +28,7 @@ How the interface is built and how to add to it: [docs/ui-guide.md](docs/ui-guid
 | App                 | Expo SDK 58, TypeScript, Expo Router, TanStack Query, react-hook-form + zod               |
 | Backend             | Supabase: Postgres with Row Level Security, Auth (anonymous + email code), Edge Functions |
 | Receipt reading     | Gemini `gemini-3.5-flash-lite` in the `parse-receipt` edge function                       |
+| Kitchen assistant   | Gemini `gemini-3.5-flash-lite` in the `kitchen-assistant` edge function (no screen yet)   |
 | Shelf life          | USDA FSIS FoodKeeper (public domain), seeded into `shelf_life`                            |
 | Products and photos | Open Food Facts (ODbL / CC BY-SA), called from the phone                                  |
 | Reminders           | expo-notifications (local, scheduled on the device)                                       |
@@ -65,11 +66,14 @@ If your phone can't reach the PC, use `npx expo start --tunnel`. `npm run web` p
      npx supabase config diff
      npx supabase config push
      ```
-5. Receipt scanning: create a Gemini API key in [Google AI Studio](https://aistudio.google.com), then
+5. Receipt scanning and the kitchen assistant: create a Gemini API key in [Google AI Studio](https://aistudio.google.com), then
    ```bash
    npx supabase secrets set GEMINI_API_KEY=your-key
    npm run functions:deploy
    ```
+   Optional secrets, all with working defaults: `GEMINI_MODEL`, `SCAN_LIMIT_PER_USER_HOUR` (20) and
+   `SCAN_LIMIT_GLOBAL_DAY` (200) for scanning; `ASSISTANT_MODEL`, `ASSISTANT_LIMIT_PER_USER_HOUR` (30) and
+   `ASSISTANT_LIMIT_GLOBAL_DAY` (100) for the assistant. Both share one Gemini quota.
 
 `supabase/config.jsonc` mirrors the hosted project's settings, so `config push` only sends intended changes.
 Always run `npx supabase config diff` first. SMTP settings live only in the dashboard (the API key never goes
@@ -84,7 +88,7 @@ npm run test:integration # app data code against a local Supabase (see docs/test
 npm run e2e              # Maestro flows on an Android emulator
 npm run db:push          # apply new migrations to the linked project
 npm run db:types         # regenerate src/types/database.ts after schema changes
-npm run functions:deploy # deploy parse-receipt and delete-account
+npm run functions:deploy # deploy every edge function
 ```
 
 CI (GitHub Actions) runs on every push and pull request:
@@ -106,8 +110,8 @@ src/features/products/   Open Food Facts, barcodes, emoji, product picker
 src/features/reminders/  notification planning and scheduling
 src/features/account/    email account, export, delete
 supabase/migrations/     database schema, security rules, FoodKeeper data
-supabase/functions/      parse-receipt, delete-account
-scripts/                 FoodKeeper → migration converter, receipt eval
+supabase/functions/      parse-receipt, kitchen-assistant, delete-account; shared code in _shared/
+scripts/                 FoodKeeper → migration converter, receipt and assistant evals
 tests/integration/       app data code against a local Supabase
 e2e/                     Maestro end-to-end flows and the AI tester's brief
 ```
@@ -115,7 +119,9 @@ e2e/                     Maestro end-to-end flows and the AI tester's brief
 ## Data sources and privacy
 
 - Receipt photos are sent to the `parse-receipt` function and Google Gemini to be read, and are never stored.
-  On Gemini's free tier, Google may use inputs to improve its products.
+- Questions to the kitchen assistant go to Google Gemini with your food list, allergies, diet and the last few
+  messages. Conversations are saved in your account until you delete them or your data.
+- On Gemini's free tier, Google may use inputs to improve its products, and people may review them.
 - Shelf-life data: USDA FSIS FoodKeeper (public domain).
 - Product data and photos: [Open Food Facts](https://world.openfoodfacts.org), Open Database License; photos
   CC BY-SA.
