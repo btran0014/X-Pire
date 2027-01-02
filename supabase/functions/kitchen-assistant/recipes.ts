@@ -112,7 +112,7 @@ export const RECIPE_PROMPT = `Recipe cards
 - title: the dish in 2 to 6 words. summary: one short sentence on what it is like.
 - servings: the number of people they usually cook for, unless they say otherwise. minutes: start to finish, preparation included.
 - ingredients: every food in the recipe, once each. ref: the food's ref from <kitchen>, like "i3", or null if it isn't there. amount and unit: for that number of servings, in US units (cup, tbsp, tsp, oz, lb) unless they use metric; unit is null for things you count ("2 eggs"); both are null for "to taste". note: how to prepare it ("finely chopped"), or null.
-- steps: one action each, in order, with the pan, the heat and what to do. Never write an amount in a step: the app changes amounts when the number of people changes. minutes: how long that step cooks or waits, or null if it has no time. done_when: what it looks, smells or feels like when it is done, or null.
+- steps: one action each, in order, with the pan, the heat and what to do. Never write an amount in a step: the app changes amounts when the number of people changes. minutes: how long that step cooks or waits, or null if it has no time. done_when: what it looks, smells or feels like when it is done, as the end of the sentence "Done when …" ("the edges are golden"), or null.
 - tips: up to 3, for a better result or for keeping leftovers. swaps: up to 3, for something missing ("No spinach? Use kale.").
 - safe_temperature: the safe inside temperature when it has meat, poultry, fish or eggs, like "Cook the chicken to 165°F (74°C) inside"; otherwise null.`;
 
