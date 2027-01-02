@@ -3,15 +3,15 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { Message, Notice } from '@/components/message';
+import { Notice } from '@/components/message';
 import { BottomBar, Section, SheetScreen } from '@/components/screen';
 import { Stepper } from '@/components/stepper';
 import { AppText } from '@/components/text';
 import { Space } from '@/constants/theme';
-import { useMadeRecipe, usePreferences, useRecipe } from '@/features/assistant/hooks';
+import { usePreferences } from '@/features/assistant/hooks';
 import { Ingredients } from '@/features/assistant/ingredients';
 import { chatDate } from '@/features/assistant/logic';
-import { MadeSheet } from '@/features/assistant/made-sheet';
+import { MadeButton } from '@/features/assistant/made-button';
 import {
   formatMinutes,
   groupIngredients,
@@ -19,37 +19,16 @@ import {
   warningText,
   type SavedRecipe,
 } from '@/features/assistant/recipe';
+import { OtherTimers } from '@/features/assistant/timer-view';
+import { useTimers } from '@/features/assistant/timers';
+import { WithRecipe } from '@/features/assistant/with-recipe';
 import { useActiveItems } from '@/features/items/hooks';
-import type { Item } from '@/features/items/types';
 import { useToday } from '@/hooks/use-today';
 import { daysUntil } from '@/lib/dates';
-import { describeError } from '@/lib/errors';
-
-const close = () => (router.canGoBack() ? router.back() : router.replace('/assistant'));
 
 export default function RecipeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const saved = useRecipe(id);
-
-  if (saved.isPending) return <Message busyLabel="Loading recipe" />;
-  if (!saved.data) {
-    return (
-      <Message
-        title={saved.isError ? "Couldn't load this recipe" : 'This recipe is gone'}
-        body={
-          saved.isError
-            ? describeError(saved.error, 'Try again in a minute.')
-            : 'Recipes are deleted together with their chat.'
-        }>
-        {saved.isError ? (
-          <Button label="Try again" onPress={() => void saved.refetch()} />
-        ) : (
-          <Button label="Go back" onPress={close} />
-        )}
-      </Message>
-    );
-  }
-  return <RecipeView key={saved.data.id} saved={saved.data} />;
+  return <WithRecipe id={id}>{(saved) => <RecipeView key={saved.id} saved={saved} />}</WithRecipe>;
 }
 
 function RecipeView({ saved }: { saved: SavedRecipe }) {
@@ -57,10 +36,11 @@ function RecipeView({ saved }: { saved: SavedRecipe }) {
   const today = useToday();
   const items = useActiveItems();
   const preferences = usePreferences();
-  const made = useMadeRecipe();
   const [servings, setServings] = useState(recipe.servings);
-  // The food asked about after cooking. Kept as it was: it leaves the list while this is open.
-  const [asking, setAsking] = useState<Item[] | null>(null);
+  const { timers } = useTimers();
+
+  const cook = (step: number, people: number) =>
+    router.push({ pathname: '/assistant/cook/[id]', params: { id, step, servings: people } });
 
   const groups = groupIngredients(recipe, items.data);
   const food = groups.kitchen.flatMap(({ item }) => (item ? [item] : []));
@@ -68,89 +48,82 @@ function RecipeView({ saved }: { saved: SavedRecipe }) {
   const hasAllergies = (preferences.data?.allergies.length ?? 0) > 0;
 
   return (
-    <>
-      <SheetScreen
-        door={
-          <View style={styles.door}>
-            <AppText variant="title" color="onDoor" accessibilityRole="header">
-              {recipe.title}
-            </AppText>
-            {recipe.summary ? <AppText color="onDoor">{recipe.summary}</AppText> : null}
-            <AppText variant="bodyStrong" color="onDoor">
-              {recipeFacts(recipe)}
-            </AppText>
-            {cookedAt ? (
-              <AppText color="onDoor">{`Last made: ${chatDate(cookedAt, today)}`}</AppText>
-            ) : null}
-          </View>
-        }
-        footer={
-          <BottomBar>
-            {made.isError ? (
-              <Notice tone="danger">
-                {describeError(made.error, "That wasn't saved. Please try again.")}
-              </Notice>
-            ) : null}
-            <Button
-              label="I made this"
-              icon="check"
-              loading={made.isPending}
-              onPress={() => (food.length > 0 ? setAsking(food) : made.mutate({ id, usedUp: [] }))}
-            />
-          </BottomBar>
-        }>
-        {recipe.warnings.length > 0 ? (
-          <Notice tone="danger">
-            {`${warningText(recipe.warnings)} You said you can't have that.`}
-          </Notice>
-        ) : null}
-        {past.length > 0 ? (
-          <Notice tone="danger">
-            {`Past its date: ${past.map((i) => i.name).join(', ')}. Check it, or use fresh.`}
-          </Notice>
-        ) : null}
-        <Section title="Ingredients">
-          <View style={styles.servings}>
-            <AppText style={styles.servingsLabel}>People</AppText>
-            <Stepper label="People" value={servings} min={1} max={24} onChange={setServings} />
-          </View>
-          <Ingredients groups={groups} scale={servings / recipe.servings} />
-          {hasAllergies ? (
-            <AppText variant="detail" color="textSecondary">
-              An AI wrote this recipe. With your allergies, read the label of everything in it.
-            </AppText>
+    <SheetScreen
+      door={
+        <View style={styles.door}>
+          <AppText variant="title" color="onDoor" accessibilityRole="header">
+            {recipe.title}
+          </AppText>
+          {recipe.summary ? <AppText color="onDoor">{recipe.summary}</AppText> : null}
+          <AppText variant="bodyStrong" color="onDoor">
+            {recipeFacts(recipe)}
+          </AppText>
+          {cookedAt ? (
+            <AppText color="onDoor">{`Last made: ${chatDate(cookedAt, today)}`}</AppText>
           ) : null}
-        </Section>
-        <Section title="Steps">
-          {recipe.steps.map((step, i) => (
-            <View key={i} accessible style={styles.step}>
-              <AppText variant="heading" style={styles.number}>
-                {i + 1}
-              </AppText>
-              <View style={styles.stepText}>
-                <AppText>{step.text}</AppText>
-                {step.minutes || step.doneWhen ? (
-                  <AppText variant="detail" color="textSecondary">
-                    {[
-                      step.minutes ? formatMinutes(step.minutes) : null,
-                      step.doneWhen ? `Done when ${step.doneWhen}` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </AppText>
-                ) : null}
-              </View>
+        </View>
+      }
+      footer={
+        <BottomBar>
+          <View style={styles.buttons}>
+            <MadeButton recipeId={id} food={food} variant="secondary" />
+            <Button label="Start cooking" icon="chef-hat" grow onPress={() => cook(0, servings)} />
+          </View>
+        </BottomBar>
+      }>
+      <OtherTimers
+        timers={timers.filter((t) => t.recipeId === id)}
+        recipeId={id}
+        onOpen={(timer) => cook(timer.step, timer.servings)}
+      />
+      {recipe.warnings.length > 0 ? (
+        <Notice tone="danger">
+          {`${warningText(recipe.warnings)} You said you can't have that.`}
+        </Notice>
+      ) : null}
+      {past.length > 0 ? (
+        <Notice tone="danger">
+          {`Past its date: ${past.map((i) => i.name).join(', ')}. Check it, or use fresh.`}
+        </Notice>
+      ) : null}
+      <Section title="Ingredients">
+        <View style={styles.servings}>
+          <AppText style={styles.servingsLabel}>People</AppText>
+          <Stepper label="People" value={servings} min={1} max={24} onChange={setServings} />
+        </View>
+        <Ingredients groups={groups} scale={servings / recipe.servings} />
+        {hasAllergies ? (
+          <AppText variant="detail" color="textSecondary">
+            An AI wrote this recipe. With your allergies, read the label of everything in it.
+          </AppText>
+        ) : null}
+      </Section>
+      <Section title="Steps">
+        {recipe.steps.map((step, i) => (
+          <View key={i} accessible style={styles.step}>
+            <AppText variant="heading" style={styles.number}>
+              {i + 1}
+            </AppText>
+            <View style={styles.stepText}>
+              <AppText>{step.text}</AppText>
+              {step.minutes || step.doneWhen ? (
+                <AppText variant="detail" color="textSecondary">
+                  {[
+                    step.minutes ? formatMinutes(step.minutes) : null,
+                    step.doneWhen ? `Done when ${step.doneWhen}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </AppText>
+              ) : null}
             </View>
-          ))}
-          {recipe.safeTemperature ? (
-            <Notice announce={false}>{recipe.safeTemperature}</Notice>
-          ) : null}
-        </Section>
-        <Lines title="Tips" lines={recipe.tips} />
-        <Lines title="Swaps" lines={recipe.swaps} />
-      </SheetScreen>
-      {asking ? <MadeSheet recipeId={id} food={asking} onClose={() => setAsking(null)} /> : null}
-    </>
+          </View>
+        ))}
+        {recipe.safeTemperature ? <Notice announce={false}>{recipe.safeTemperature}</Notice> : null}
+      </Section>
+      <Lines title="Tips" lines={recipe.tips} />
+      <Lines title="Swaps" lines={recipe.swaps} />
+    </SheetScreen>
   );
 }
 
@@ -167,6 +140,11 @@ function Lines({ title, lines }: { title: string; lines: readonly string[] }) {
 
 const styles = StyleSheet.create({
   door: {
+    gap: Space.s,
+  },
+  buttons: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: Space.s,
   },
   servings: {

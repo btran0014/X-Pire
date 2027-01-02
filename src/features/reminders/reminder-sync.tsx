@@ -7,7 +7,7 @@ import { useActiveItems } from '../items/hooks';
 import {
   configureNotifications,
   getPermissionState,
-  onReminderTapped,
+  onNotificationTapped,
   remindersSupported,
   requestPermission,
   syncReminders,
@@ -38,7 +38,11 @@ export function ReminderSync() {
   useEffect(() => {
     if (!remindersSupported) return;
     void configureNotifications();
-    return onReminderTapped(() => router.navigate('/'));
+    return onNotificationTapped((cooking) => {
+      if (!cooking) return router.navigate('/');
+      const { recipeId: id, step, servings } = cooking;
+      router.navigate({ pathname: '/assistant/cook/[id]', params: { id, step, servings } });
+    });
   }, []);
 
   useEffect(() => {

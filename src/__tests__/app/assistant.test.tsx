@@ -1,5 +1,8 @@
 /** The assistant tab: asking, failing, past chats, allergies and diet. The AI is faked. */
 import { describe, expect, jest } from '@jest/globals';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
+import type { NotificationResponse } from 'expo-notifications';
 import { Alert } from 'react-native';
 
 import type { Question } from '@/features/assistant/api';
@@ -163,40 +166,40 @@ describe('Assistant', () => {
   );
 });
 
-describe('Recipes', () => {
-  /** A chat with one recipe, made with the two foods given. Returns the card. */
-  function seedRecipe(spinach: string, eggs: string, changes: object = {}) {
-    const backend = fakeBackend();
-    const chat = backend.seedChat('Dinner?', []);
-    const recipe = {
-      title: 'Spinach omelette',
-      summary: 'Soft and quick.',
-      servings: 2,
-      minutes: 15,
-      difficulty: 'easy',
-      ingredients: [
-        { name: 'Spinach', amount: 2, unit: 'cup', note: null, source: 'kitchen', itemId: spinach },
-        { name: 'Eggs', amount: 3, unit: null, note: 'beaten', source: 'kitchen', itemId: eggs },
-        { name: 'Salt', amount: null, unit: null, note: null, source: 'basic', itemId: null },
-        { name: 'Chives', amount: 1, unit: 'tbsp', note: null, source: 'buy', itemId: null },
-      ],
-      steps: [{ text: 'Cook the eggs.', minutes: 3, doneWhen: 'just set' }],
-      tips: [],
-      swaps: ['No chives? Use spring onion.'],
-      safeTemperature: 'Cook eggs to 160°F (71°C).',
-      warnings: [],
-      ...changes,
-    };
-    return {
-      chat,
-      card: backend.addTurn(chat, backend.newId(), 'Dinner?', 'Try this.', [recipe])[0]!,
-    };
-  }
-  const seedFood = () => {
-    const [spinach, eggs] = fakeBackend().seedItems([item('Spinach', 1), item('Eggs', 9)]);
-    return [spinach!.id, eggs!.id] as [string, string];
+/** A chat with one recipe, made with the two foods given. Returns the card. */
+function seedRecipe(spinach: string, eggs: string, changes: object = {}) {
+  const backend = fakeBackend();
+  const chat = backend.seedChat('Dinner?', []);
+  const recipe = {
+    title: 'Spinach omelette',
+    summary: 'Soft and quick.',
+    servings: 2,
+    minutes: 15,
+    difficulty: 'easy',
+    ingredients: [
+      { name: 'Spinach', amount: 2, unit: 'cup', note: null, source: 'kitchen', itemId: spinach },
+      { name: 'Eggs', amount: 3, unit: null, note: 'beaten', source: 'kitchen', itemId: eggs },
+      { name: 'Salt', amount: null, unit: null, note: null, source: 'basic', itemId: null },
+      { name: 'Chives', amount: 1, unit: 'tbsp', note: null, source: 'buy', itemId: null },
+    ],
+    steps: [{ text: 'Cook the eggs.', minutes: 3, doneWhen: 'just set' }],
+    tips: [],
+    swaps: ['No chives? Use spring onion.'],
+    safeTemperature: 'Cook eggs to 160°F (71°C).',
+    warnings: [],
+    ...changes,
   };
+  return {
+    chat,
+    card: backend.addTurn(chat, backend.newId(), 'Dinner?', 'Try this.', [recipe])[0]!,
+  };
+}
+const seedFood = () => {
+  const [spinach, eggs] = fakeBackend().seedItems([item('Spinach', 1), item('Eggs', 9)]);
+  return [spinach!.id, eggs!.id] as [string, string];
+};
 
+describe('Recipes', () => {
   appTest('asks for recipe cards and opens one', async () => {
     const food = seedFood();
     const { chat, card } = seedRecipe(...food);
@@ -268,6 +271,113 @@ describe('Recipes', () => {
   appTest('says when a recipe was deleted with its chat', async () => {
     await renderApp('/assistant/recipe/gone');
     expect(await screen.findByText('This recipe is gone')).toBeOnTheScreen();
+  });
+});
+
+describe('Cooking', () => {
+  const steps = [
+    { text: 'Beat the eggs.', minutes: null, doneWhen: null },
+    { text: 'Cook the eggs with the spinach.', minutes: 3, doneWhen: 'just set' },
+  ];
+  /** Opens the recipe and starts cooking it. */
+  async function startCooking() {
+    const food = seedFood();
+    const { card } = seedRecipe(...food, { steps });
+    await renderApp(`/assistant/recipe/${card.id}`);
+    await fireEvent.press(await screen.findByRole('button', { name: /more/i }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Start cooking' }));
+    await screen.findByText('Step 1 of 2');
+    return { food, card };
+  }
+  const notifications = jest.mocked(Notifications);
+
+  appTest('shows one step at a time with the amounts it needs', async () => {
+    const { food } = await startCooking();
+    expect(screen.getByText('Beat the eggs.')).toBeOnTheScreen();
+    // For three people instead of two.
+    expect(screen.getByText('4½ Eggs, beaten')).toBeOnTheScreen();
+    expect(screen.queryByText(/cups Spinach/)).not.toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: /timer/ })).not.toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Next step' }));
+    expect(await screen.findByText('3 cups Spinach')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'I made this' }));
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Eggs' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+
+    // Back on the recipe.
+    expect(await screen.findByText('Last made: Today')).toBeOnTheScreen();
+    expect(fakeBackend().tables.items.find((i) => i.id === food[1])!.status).toBe('consumed');
+  });
+
+  appTest('keeps a timer running on another step, and rings once', async () => {
+    notifications.scheduleNotificationAsync.mockClear();
+    const { card } = await startCooking();
+    await fireEvent.press(screen.getByRole('button', { name: 'Next step' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Start 3 min timer' }));
+    expect(await screen.findByLabelText('3 min left')).toBeOnTheScreen();
+    await waitFor(() =>
+      expect(notifications.scheduleNotificationAsync).toHaveBeenCalledWith(
+        expect.objectContaining({
+          identifier: `timer-${card.id}-1`,
+          content: expect.objectContaining({ data: { recipeId: card.id, step: 1, servings: 3 } }),
+        }),
+      ),
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Step 2, 3 min left' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Stop timer' }));
+    expect(notifications.cancelScheduledNotificationAsync).toHaveBeenLastCalledWith(
+      `timer-${card.id}-1`,
+    );
+    expect(await screen.findByRole('button', { name: 'Start 3 min timer' })).toBeOnTheScreen();
+  });
+
+  appTest('says when a timer is over, even if the app was closed', async () => {
+    const { card } = seedRecipe(...seedFood(), { steps });
+    const timer = {
+      recipeId: card.id,
+      step: 1,
+      servings: 2,
+      recipeTitle: 'Spinach omelette',
+      doneWhen: 'just set',
+      endsAt: Date.now() - 1000,
+    };
+    await AsyncStorage.setItem('x-pire/cooking-timers', JSON.stringify([timer]));
+    await renderApp(`/assistant/cook/${card.id}?step=1`);
+    expect(await screen.findByText("Time's up")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'OK' }));
+    expect(await screen.findByRole('button', { name: 'Start 3 min timer' })).toBeOnTheScreen();
+    expect(screen.queryByText("Time's up")).not.toBeOnTheScreen();
+  });
+
+  appTest('says that the timer cannot ring without notifications', async () => {
+    const denied = { granted: false, status: 'denied', canAskAgain: false } as never;
+    notifications.getPermissionsAsync.mockResolvedValue(denied);
+    const { card } = seedRecipe(...seedFood(), { steps });
+    await renderApp(`/assistant/cook/${card.id}?step=1`);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Start 3 min timer' }));
+    expect(await screen.findByText(/this won't ring/)).toBeOnTheScreen();
+    notifications.getPermissionsAsync.mockResolvedValue({
+      granted: true,
+      status: 'granted',
+    } as never);
+  });
+
+  appTest('tapping a timer notification opens its step', async () => {
+    const { card } = seedRecipe(...seedFood(), { steps });
+    notifications.addNotificationResponseReceivedListener.mockClear();
+    await renderApp('/');
+    await waitFor(() =>
+      expect(notifications.addNotificationResponseReceivedListener).toHaveBeenCalled(),
+    );
+    const tap = notifications.addNotificationResponseReceivedListener.mock.calls.at(-1)![0];
+    const data = { recipeId: card.id, step: 1, servings: 2 };
+    await act(async () =>
+      tap({ notification: { request: { content: { data } } } } as unknown as NotificationResponse),
+    );
+    expect(await screen.findByText('Step 2 of 2')).toBeOnTheScreen();
   });
 });
 

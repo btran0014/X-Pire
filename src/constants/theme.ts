@@ -96,6 +96,8 @@ export const Type = StyleSheet.create({
   heading: { ...display, fontSize: 22, lineHeight: 29 },
   /** Day word under a dish. */
   dayWord: { ...display, fontSize: 18, lineHeight: 25 },
+  /** A cooking step, read from across the counter. */
+  step: { fontSize: 24, lineHeight: 34 },
   body: { fontSize: 17, lineHeight: 24 },
   bodyStrong: { fontSize: 17, lineHeight: 24, fontWeight: '600' },
   detail: { fontSize: 15, lineHeight: 21 },
