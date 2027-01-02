@@ -1,7 +1,13 @@
 // Pure helpers for the parse-receipt edge function. No Deno or network APIs here,
 // so this file is unit-tested with Jest from the app (supabase/functions/**/__tests__).
 
-import { addDays, isIsoDate, RequestError, type StorageLocation } from '../_shared/logic.ts';
+import {
+  addDays,
+  isIsoDate,
+  RequestError,
+  type ShelfLifeRow,
+  type StorageLocation,
+} from '../_shared/logic.ts';
 
 export type ExpirySource = 'ai' | 'foodkeeper' | 'manual';
 
@@ -50,24 +56,6 @@ export type Suggestion = {
   doubt: string | null;
   packaged: boolean | null;
 };
-
-export type ShelfLifeRow = {
-  name: string;
-  subtitle: string | null;
-  min_days: number | null;
-  max_days: number | null;
-  tips: string | null;
-};
-
-/**
- * The FoodKeeper row to use from a search (best match first). A row with a date is preferred,
- * but only for the same food: bananas have no date, and must not borrow one from muffins.
- */
-export function bestShelfLife(rows: readonly ShelfLifeRow[]): ShelfLifeRow | null {
-  const top = rows[0];
-  if (!top) return null;
-  return rows.find((r) => r.name === top.name && r.min_days !== null) ?? top;
-}
 
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 

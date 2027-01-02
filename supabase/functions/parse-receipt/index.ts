@@ -2,16 +2,14 @@
 // Called by the app via supabase.functions.invoke (user JWT verified by the platform, verify_jwt on).
 // The photo is passed straight to Gemini and never stored.
 import { callGemini } from '../_shared/gemini.ts';
-import { RequestError } from '../_shared/logic.ts';
+import { bestShelfLife, RequestError, type ShelfLifeRow } from '../_shared/logic.ts';
 import { admin, json, requireUser, servePost } from '../_shared/server.ts';
 import {
-  bestShelfLife,
   geminiRequestBody,
   needsFallback,
   parseModelOutput,
   toSuggestion,
   validateRequest,
-  type ShelfLifeRow,
 } from './logic.ts';
 
 const MODEL = Deno.env.get('GEMINI_MODEL') ?? 'gemini-3.5-flash-lite';

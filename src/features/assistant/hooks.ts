@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { useUpdateItems } from '@/features/items/hooks';
+import { itemKeys, useUpdateItems } from '@/features/items/hooks';
 import { useUserId } from '@/providers/auth-provider';
 
 import {
+  decideChanges,
   deleteConversation,
   fetchConversations,
   fetchMessages,
@@ -12,6 +13,7 @@ import {
   markCooked,
   savePreferences,
 } from './api';
+import type { Choice } from './change';
 import type { ChatMessage, Conversation, Preferences } from './types';
 
 export const assistantKeys = {
@@ -76,6 +78,28 @@ export function useMadeRecipe() {
       await markCooked(id, new Date().toISOString());
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['assistant'] }),
+  });
+}
+
+/** Confirms the chosen changes of an answer, or none of them. */
+export function useDecideChanges(messageId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (chosen: readonly Choice[]) => decideChanges(messageId, chosen),
+    onSuccess: (decision) =>
+      queryClient.setQueriesData<ChatMessage[]>({ queryKey: ['assistant', 'messages'] }, (old) =>
+        old?.map((message) =>
+          message.proposal?.messageId === messageId
+            ? { ...message, proposal: { ...message.proposal, decision } }
+            : message,
+        ),
+      ),
+    // After an error too: the changes may have been made and only the reply lost.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: itemKeys.active }),
+        queryClient.invalidateQueries({ queryKey: ['items', 'detail'] }),
+      ]),
   });
 }
 

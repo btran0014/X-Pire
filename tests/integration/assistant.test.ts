@@ -23,6 +23,8 @@ type Answer = {
   conversationId: string;
   reply: string;
   recipes: { id: string; recipe: any; cooked_at: string | null }[];
+  messageId: string;
+  actions: any[];
 };
 
 async function ask(
@@ -187,6 +189,45 @@ describe('kitchen-assistant', () => {
       expect(edit.error?.code).toBe('42501');
     },
   );
+
+  it('proposes changes, and carries them out once after they are confirmed', async () => {
+    const milk = await addFood('Milk', 2);
+    const food = async () =>
+      (await supabase.from('items').select('name, status, quantity, expiry_source').order('name'))
+        .data;
+
+    const answer = await ask('scenario:changes', { canShow: ['recipes', 'changes'] });
+    expect(answer.actions).toMatchObject([
+      { kind: 'used_up', itemId: milk.id },
+      // FoodKeeper's date, not the 300 days the AI made up.
+      { kind: 'add', name: 'Spinach', quantity: 2, boughtOn: today, source: 'foodkeeper' },
+    ]);
+    expect(answer.actions[1].expiresOn < isoDaysFrom(today, 60)).toBe(true);
+    expect(await food()).toMatchObject([{ name: 'Milk', status: 'active' }]);
+
+    const confirm = () =>
+      supabase.rpc('apply_chat_actions', {
+        p_message_id: answer.messageId,
+        p_chosen: [{ index: 0 }, { index: 1 }],
+      });
+    const first = await confirm();
+    expect(first.error).toBeNull();
+    expect(first.data).toEqual([
+      { index: 0, done: true },
+      { index: 1, done: true },
+    ]);
+    expect((await confirm()).data).toEqual(first.data);
+    expect(await food()).toMatchObject([
+      { name: 'Milk', status: 'consumed' },
+      { name: 'Spinach', status: 'active', quantity: 2, expiry_source: 'foodkeeper' },
+    ]);
+  });
+
+  it('does not propose changes to an app that cannot show them', async () => {
+    await addFood('Milk', 2);
+    const answer = await ask('scenario:changes', { canShow: ['recipes'] });
+    expect(answer.actions).toEqual([]);
+  });
 
   it('rejects a bad question before calling Gemini', async () => {
     await expect(ask('x'.repeat(1001))).rejects.toMatchObject({ error: 'message_too_long' });

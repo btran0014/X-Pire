@@ -5,6 +5,8 @@ import { AppText } from '@/components/text';
 import { Radius, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+import type { Proposal } from './change';
+import { ProposedChanges } from './proposed-changes';
 import type { SavedRecipe } from './recipe';
 import { RecipeRows } from './recipe-row';
 
@@ -14,6 +16,7 @@ export function TurnView({
   answer,
   live = false,
   recipes = [],
+  proposal,
   children,
   onLayout,
 }: {
@@ -22,6 +25,7 @@ export function TurnView({
   /** The answer just arrived, so Android reads it out. */
   live?: boolean;
   recipes?: readonly SavedRecipe[];
+  proposal?: Proposal | null;
   children?: ReactNode;
   onLayout?: (event: LayoutChangeEvent) => void;
 }) {
@@ -37,6 +41,7 @@ export function TurnView({
       <View accessibilityLiveRegion={live ? 'polite' : 'none'}>
         {answer ? <Answer text={answer} /> : null}
       </View>
+      {proposal ? <ProposedChanges proposal={proposal} /> : null}
       <RecipeRows recipes={recipes} />
       {children}
     </View>

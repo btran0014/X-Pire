@@ -2,6 +2,7 @@ import type { IsoDate } from '@/lib/dates';
 import { callFunction } from '@/lib/functions';
 import { supabase } from '@/lib/supabase';
 
+import { toDecision, toProposal, type Choice, type Decision, type Proposal } from './change';
 import { toSavedRecipes, type SavedRecipe } from './recipe';
 import { NO_PREFERENCES, type ChatMessage, type Conversation, type Preferences } from './types';
 
@@ -18,27 +19,50 @@ export type Question = {
   requestId: string;
 };
 
-export type Answer = { conversationId: string; reply: string; recipes: SavedRecipe[] };
+export type Answer = {
+  conversationId: string;
+  reply: string;
+  recipes: SavedRecipe[];
+  proposal: Proposal | null;
+};
 
 /** Besides text. The assistant only answers with what this version of the app can show. */
-const CAN_SHOW = ['recipes'];
+const CAN_SHOW = ['recipes', 'changes'];
+
+/** What the function returns. Everything but text may be missing from an older version of it. */
+type RawAnswer = {
+  conversationId: string;
+  reply: string;
+  recipes?: RecipeRow[];
+  messageId?: string;
+  actions?: unknown;
+  actionsApplied?: unknown;
+};
 
 type RecipeRow = { id: string; recipe: unknown; cooked_at: string | null };
 
 export async function askAssistant(question: Question): Promise<Answer> {
-  const answer = await callFunction<Omit<Answer, 'recipes'> & { recipes?: RecipeRow[] }>(
+  const answer = await callFunction<RawAnswer>(
     'kitchen-assistant',
     { ...question, canShow: CAN_SHOW },
     "I couldn't answer that. Try again in a minute.",
   );
-  return { ...answer, recipes: toSavedRecipes(answer.recipes ?? []) };
+  const { conversationId, reply, recipes = [], messageId, actions, actionsApplied } = answer;
+  return {
+    conversationId,
+    reply,
+    recipes: toSavedRecipes(recipes),
+    proposal: messageId ? toProposal({ messageId, actions, actionsApplied }) : null,
+  };
 }
 
 /** The latest messages of a chat, oldest first. Empty if it was deleted. */
 export async function fetchMessages(conversationId: string): Promise<ChatMessage[]> {
   const { data, error } = await supabase
     .from('chat_messages')
-    .select('request_id, role, content, recipes(id, recipe, cooked_at)')
+    .select(
+      'id, request_id, role, content, actions, actions_applied, recipes(id, recipe, cooked_at)',
+    )
     .eq('conversation_id', conversationId)
     .order('position', { referencedTable: 'recipes' })
     .order('seq', { ascending: false })
@@ -49,7 +73,30 @@ export async function fetchMessages(conversationId: string): Promise<ChatMessage
     role: row.role === 'user' ? 'user' : 'assistant',
     content: row.content,
     recipes: toSavedRecipes(row.recipes),
+    proposal: toProposal({
+      messageId: row.id,
+      actions: row.actions,
+      actionsApplied: row.actions_applied,
+    }),
   }));
+}
+
+/**
+ * Carries out the chosen changes of a saved proposal, or none. Safe to send again: what was decided
+ * first is kept and returned.
+ */
+export async function decideChanges(
+  messageId: string,
+  chosen: readonly Choice[],
+): Promise<Decision> {
+  const { data, error } = await supabase.rpc('apply_chat_actions', {
+    p_message_id: messageId,
+    p_chosen: [...chosen],
+  });
+  if (error) throw error;
+  const decision = toDecision(data);
+  if (!decision) throw new Error('This chat was deleted.');
+  return decision;
 }
 
 /** Null if its chat was deleted, or if it needs a newer version of the app. */

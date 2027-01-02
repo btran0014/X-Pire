@@ -1,5 +1,6 @@
 import type { Tables } from '@/types/database';
 
+import type { Proposal } from './change';
 import type { SavedRecipe } from './recipe';
 
 /** What the kitchen assistant is called everywhere in the app. Its prompt has the name too. */
@@ -16,6 +17,8 @@ export type ChatMessage = {
   role: 'user' | 'assistant';
   content: string;
   recipes: SavedRecipe[];
+  /** Changes to the kitchen to confirm. */
+  proposal: Proposal | null;
 };
 
 /** A question with its answer, which is how the chat is shown. */
@@ -24,6 +27,7 @@ export type Turn = {
   question: string;
   answer: string | null;
   recipes: SavedRecipe[];
+  proposal: Proposal | null;
 };
 
 export type Preferences = Pick<

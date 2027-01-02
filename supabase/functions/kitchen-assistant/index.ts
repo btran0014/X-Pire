@@ -1,9 +1,10 @@
 // kitchen-assistant: answers a question about the user's own food with Gemini and saves the
 // conversation. Called by the app via supabase.functions.invoke (user JWT verified by the
 // platform, verify_jwt on). It only reads the user's items, and as the user, so Row Level
-// Security decides what it can see. It never changes them.
+// Security decides what it can see. It never changes them: it can propose changes, which the app
+// carries out with public.apply_chat_actions once the person confirms.
 import { callGemini } from '../_shared/gemini.ts';
-import { addDays, RequestError } from '../_shared/logic.ts';
+import { addDays, bestShelfLife, RequestError, type ShelfLifeRow } from '../_shared/logic.ts';
 import { admin, json, requireUser, servePost } from '../_shared/server.ts';
 import {
   EXPIRED_GRACE_DAYS,
@@ -17,7 +18,11 @@ import {
   type KitchenItem,
   type Preferences,
 } from './logic.ts';
+import { needsDate, withDate, type Change } from './changes.ts';
 import type { Recipe } from './recipes.ts';
+
+/** One entry of chat_messages.actions_applied. */
+type Applied = { index: number; done: boolean };
 
 const MODEL = Deno.env.get('ASSISTANT_MODEL') ?? 'gemini-3.5-flash-lite';
 const PER_USER_PER_HOUR = Number(Deno.env.get('ASSISTANT_LIMIT_PER_USER_HOUR') ?? 30);
@@ -36,7 +41,9 @@ servePost('kitchen-assistant', 'Something went wrong. Try asking again.', async 
   const savedAnswer = async () => {
     const { data, error } = await userClient
       .from('chat_messages')
-      .select('conversation_id, content, recipes(id, recipe, cooked_at)')
+      .select(
+        'id, conversation_id, content, actions, actions_applied, recipes(id, recipe, cooked_at)',
+      )
       .eq('request_id', body.requestId)
       .eq('role', 'assistant')
       .order('position', { referencedTable: 'recipes' })
@@ -47,6 +54,9 @@ servePost('kitchen-assistant', 'Something went wrong. Try asking again.', async 
         conversationId: data.conversation_id as string,
         reply: data.content as string,
         recipes: data.recipes,
+        messageId: data.id as string,
+        actions: data.actions as Change[],
+        actionsApplied: data.actions_applied as Applied[] | null,
       }
     );
   };
@@ -64,7 +74,7 @@ servePost('kitchen-assistant', 'Something went wrong. Try asking again.', async 
         .maybeSingle(),
       userClient
         .from('chat_messages')
-        .select('role, content, recipes(recipe)')
+        .select('role, content, actions, actions_applied, recipes(recipe)')
         .eq('conversation_id', body.conversationId)
         .order('seq', { ascending: false })
         .order('position', { referencedTable: 'recipes' })
@@ -73,11 +83,20 @@ servePost('kitchen-assistant', 'Something went wrong. Try asking again.', async 
     if (conversation.error || messages.error) throw conversation.error ?? messages.error;
     if (!conversation.data) throw conversationGone();
     history = messages.data
-      .map(({ role, content, recipes }): ChatMessage => ({
-        role,
-        content,
-        recipes: (recipes as { recipe: Recipe }[]).map((r) => r.recipe),
-      }))
+      .map(({ role, content, actions, actions_applied, recipes }): ChatMessage => {
+        const applied = actions_applied as Applied[] | null;
+        const confirmed = applied && applied.length > 0;
+        return {
+          role,
+          content,
+          recipes: (recipes as { recipe: Recipe }[]).map((r) => r.recipe),
+          // Of a confirmed proposal, only what was really carried out.
+          changes: (actions as Change[]).filter(
+            (_, i) => !confirmed || applied.some((a) => a.index === i && a.done),
+          ),
+          confirmed,
+        };
+      })
       .reverse();
   }
   const [items, preferences] = await Promise.all([
@@ -118,7 +137,7 @@ servePost('kitchen-assistant', 'Something went wrong. Try asking again.', async 
   }
 
   // --- Ask ----------------------------------------------------------------------------------
-  const { reply, recipes } = await ask({
+  const { reply, recipes, changes } = await ask({
     message: body.message,
     today: body.today,
     items: items.data as KitchenItem[],
@@ -126,6 +145,18 @@ servePost('kitchen-assistant', 'Something went wrong. Try asking again.', async 
     history,
     canShow: body.canShow,
   });
+  // New or moved food gets its date like a scanned receipt does: USDA FoodKeeper where it can.
+  const actions = await Promise.all(
+    changes.map(async (draft) => {
+      if (!needsDate(draft) || !('storage' in draft.change)) return draft.change;
+      const { data } = await userClient.rpc('search_shelf_life', {
+        query: draft.change.name,
+        storage_filter: draft.change.storage,
+        max_results: 3,
+      });
+      return withDate(draft, bestShelfLife((data ?? []) as ShelfLifeRow[]), body.today);
+    }),
+  );
 
   // --- Save ---------------------------------------------------------------------------------
   const turnSaved = await admin.rpc('save_chat_turn', {
@@ -135,6 +166,7 @@ servePost('kitchen-assistant', 'Something went wrong. Try asking again.', async 
     p_question: body.message,
     p_answer: reply,
     p_recipes: recipes,
+    p_actions: actions,
     p_conversation_id: body.conversationId,
   });
   if (turnSaved.error?.code === FOREIGN_KEY_VIOLATION) throw conversationGone();

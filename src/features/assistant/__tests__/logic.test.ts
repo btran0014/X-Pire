@@ -14,7 +14,7 @@ import {
 import { MAX_QUESTION_CHARS, NO_PREFERENCES } from '../types';
 
 const TODAY = '2027-01-10';
-const message = { recipes: [] };
+const message = { recipes: [], proposal: null };
 const food = (name: string, expires_on: string) => ({ name, expires_on }) as Item;
 
 it('allows questions as long as the server does', () => {
@@ -29,7 +29,9 @@ describe('toTurns', () => {
         { ...message, requestId: 'b', role: 'user', content: 'Dinner?' },
         { ...message, requestId: 'b', role: 'assistant', content: 'Soup.' },
       ]),
-    ).toEqual([{ requestId: 'b', question: 'Dinner?', answer: 'Soup.', recipes: [] }]);
+    ).toEqual([
+      { requestId: 'b', question: 'Dinner?', answer: 'Soup.', recipes: [], proposal: null },
+    ]);
   });
 });
 

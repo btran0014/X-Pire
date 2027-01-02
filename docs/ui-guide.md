@@ -51,6 +51,7 @@ Changing a token changes the whole app, in light and dark.
 | A food's picture                  | `Dish`                                                                                    |
 | A chat question and its answer    | `TurnView` in `src/features/assistant/`                                                   |
 | Recipes under an answer           | `RecipeRows` in `src/features/assistant/`                                                 |
+| Changes to confirm in a chat      | `ProposedChanges` in `src/features/assistant/`                                            |
 | A cooking step                    | `AppText variant="step"`, with `StepTimer` for its time                                   |
 | A quick look without leaving      | `BottomSheet`                                                                             |
 | Pick one of a few                 | `Segments` (`kind="tabs"` to filter, `"choice"` in forms)                                 |

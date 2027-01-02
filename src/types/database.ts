@@ -34,6 +34,8 @@ export type Database = {
       };
       chat_messages: {
         Row: {
+          actions: NonNullable<Json>;
+          actions_applied: Json | null;
           content: string;
           conversation_id: string;
           created_at: string;
@@ -44,6 +46,8 @@ export type Database = {
           user_id: string;
         };
         Insert: {
+          actions?: NonNullable<Json>;
+          actions_applied?: Json | null;
           content: string;
           conversation_id: string;
           created_at?: string;
@@ -54,6 +58,8 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          actions?: NonNullable<Json>;
+          actions_applied?: Json | null;
           content?: string;
           conversation_id?: string;
           created_at?: string;
@@ -289,8 +295,13 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      apply_chat_actions: {
+        Args: { p_chosen: Json; p_message_id: string };
+        Returns: Json;
+      };
       save_chat_turn: {
         Args: {
+          p_actions?: Json;
           p_answer: string;
           p_conversation_id?: string;
           p_question: string;
