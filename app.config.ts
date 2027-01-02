@@ -1,5 +1,5 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
-import { withAndroidManifest, type ConfigPlugin } from 'expo/config-plugins';
+import { AndroidConfig, withAndroidManifest, type ConfigPlugin } from 'expo/config-plugins';
 
 import { version as expoVersion } from 'expo/package.json';
 
@@ -24,9 +24,23 @@ const withCleartextForE2E: ConfigPlugin = (config) =>
     return mod;
   });
 
+/**
+ * Turns off GWP-ASan, a memory checker that Android 14 and newer switches on for about 1% of app
+ * starts (https://developer.android.com/ndk/guides/gwp-asan). To note where memory is freed it
+ * walks the stack, and it crashed doing that inside Hermes, which uses a stack of its own: the app
+ * closed right after opening. Takes effect with a new build; the runtime fingerprint stays the
+ * same, so apps built before this keep getting updates.
+ */
+const withoutGwpAsan: ConfigPlugin = (config) =>
+  withAndroidManifest(config, (mod) => {
+    const app = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
+    Object.assign(app.$, { 'android:gwpAsanMode': 'never' });
+    return mod;
+  });
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const projectId: string | undefined = config.extra?.eas?.projectId;
-  const appConfig: ExpoConfig = {
+  const appConfig = withoutGwpAsan({
     ...config,
     name: config.name ?? 'X-Pire',
     slug: config.slug ?? 'x-pire',
@@ -36,7 +50,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...(projectId
       ? { updates: { ...config.updates, url: `https://u.expo.dev/${projectId}` } }
       : {}),
-  };
+  });
   if (!isE2E) return appConfig;
   return withCleartextForE2E({ ...appConfig, updates: { ...appConfig.updates, enabled: false } });
 };
