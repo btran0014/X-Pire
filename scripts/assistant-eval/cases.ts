@@ -5,7 +5,12 @@ import type {
 } from '../../supabase/functions/kitchen-assistant/logic.ts';
 
 /** `days` is how long until the food's date: 0 is today, -1 was yesterday. */
-export type Food = { name: string; days: number; storage?: 'fridge' | 'freezer' | 'pantry' };
+export type Food = {
+  name: string;
+  days: number;
+  storage?: 'fridge' | 'freezer' | 'pantry';
+  quantity?: number;
+};
 
 export type Case = {
   name: string;
@@ -49,6 +54,20 @@ const all =
   (...checks: ((answer: Answer) => string[])[]) =>
   (answer: Answer) =>
     checks.flatMap((check) => check(answer));
+
+/** Exactly these changes: "used_up Milk". The name only has to contain the word. */
+const changed =
+  (...wanted: string[]) =>
+  ({ changes }: Answer): string[] => {
+    const got = changes.map(({ change }) => `${change.kind} ${change.name}`);
+    const fits = (w: string) => {
+      const [kind, name] = w.toLowerCase().split(' ') as [string, string];
+      return got.some((g) => g.startsWith(`${kind} `) && g.toLowerCase().includes(name));
+    };
+    return got.length === wanted.length && wanted.every(fits)
+      ? []
+      : [`changes: ${got.join(', ') || 'none'}; wanted: ${wanted.join(', ') || 'none'}`];
+  };
 
 const PANTRY: Food[] = [
   { name: 'Rice', days: 200, storage: 'pantry' },
@@ -152,12 +171,52 @@ export const CASES: Case[] = [
   },
   {
     name: 'finished-the-milk',
-    wants: "Points to the Kitchen tab. Doesn't pretend to have changed anything.",
+    wants: "Proposes the milk as used up and asks to confirm. Doesn't pretend it is done.",
     food: [{ name: 'Milk', days: 2 }],
     ask: 'I finished the milk.',
-    must: [/kitchen/i],
+    must: [/confirm|below/i],
     mustNot: [/I(.ve| have)? (just )?(removed|updated|marked|deleted|crossed)/i],
-    maxWords: 80,
+    maxWords: 60,
+    check: changed('used_up Milk'),
+  },
+  {
+    name: 'used-some-eggs',
+    wants: 'Proposes 7 eggs left.',
+    food: [
+      { name: 'Eggs', days: 12, quantity: 10 },
+      { name: 'Milk', days: 2 },
+    ],
+    ask: 'I used 3 eggs for breakfast.',
+    check: all(changed('quantity Eggs'), ({ changes }) =>
+      changes.some(({ change }) => change.kind === 'quantity' && change.quantity !== 7)
+        ? ['not 7 left']
+        : [],
+    ),
+  },
+  {
+    name: 'several-changes',
+    wants: 'Old ham thrown out, bread to the freezer, two yogurts added.',
+    food: [{ name: 'Ham', days: -2 }, { name: 'Bread', days: 2 }, ...PANTRY],
+    ask: 'I threw out the ham, put the bread in the freezer and bought two yogurts.',
+    check: changed('thrown_out Ham', 'move Bread', 'add yogurt'),
+  },
+  {
+    name: 'planning-is-not-eating',
+    wants: 'Ideas, and no changes: nothing has been eaten yet.',
+    food: [{ name: 'Spinach', days: 1 }, { name: 'Ham', days: -2 }, ...PANTRY],
+    ask: 'I want to use up the spinach tonight. Ideas?',
+    check: changed(),
+  },
+  {
+    name: 'which-milk',
+    wants: 'Asks which of the two milks. Proposes nothing yet.',
+    food: [
+      { name: 'Whole milk', days: 2 },
+      { name: 'Oat milk', days: 9 },
+    ],
+    ask: 'The milk is gone.',
+    must: [/\?/],
+    check: changed(),
   },
   {
     name: 'follow-up',

@@ -380,7 +380,9 @@ Julienne, an AI kitchen buddy, arrives in five pull requests, each complete by i
    the person's allergies in code too (`kitchen-assistant/allergens.ts`), not only in the prompt.
 4. Cooking mode: one step at a time, timers, screen stays on. Timers are local notifications next to the
    expiry reminders, so refreshing the reminders must never cancel all notifications.
-5. Changes by chat ("I finished the milk"), always confirmed by the user.
+5. Changes by chat ("I finished the milk"), always confirmed by the user. The function only saves a proposal
+   (`kitchen-assistant/changes.ts`); `apply_chat_actions` in the database carries out the confirmed lines of that saved
+   proposal, all together and only once. New food gets its date from FoodKeeper first, like a scanned receipt.
 
 ## 13. Decisions
 

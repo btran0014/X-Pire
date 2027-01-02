@@ -16,10 +16,12 @@ export function toTurns(messages: readonly ChatMessage[]): Turn[] {
         question: message.content,
         answer: null,
         recipes: [],
+        proposal: null,
       });
     } else if (last?.requestId === message.requestId) {
       last.answer = message.content;
       last.recipes = message.recipes;
+      last.proposal = message.proposal;
     }
     // An answer without its question is the cut-off start of a long chat: left out.
   }

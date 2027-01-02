@@ -88,6 +88,16 @@ const RECIPE_ANSWER = {
   ],
 };
 
+/** Proposed changes: the food with ref i1, new food FoodKeeper knows, and a ref that isn't there. */
+const CHANGES_ANSWER = {
+  reply: 'Milk finished and spinach added. Confirm it below.',
+  changes: [
+    { type: 'used_up', ref: 'i1' },
+    { type: 'add', name: 'Spinach', quantity: 2, storage: 'fridge', shelf_life_days: 300 },
+    { type: 'thrown_out', ref: 'i99' },
+  ],
+};
+
 const reply = (text: string) => ({ candidates: [{ content: { parts: [{ text }] } }] });
 
 export type MockGemini = {
@@ -119,7 +129,8 @@ export async function startMockGemini(
               .toString()
               .replace(/^scenario:/, '')
           : (/scenario:([\w-]+)/.exec(question)?.[1] ?? 'chat')
-      ) as Scenario | 'chat' | 'refused' | 'recipe' | 'recipe-without-schema' | 'cut-off';
+      ) as
+        Scenario | 'chat' | 'refused' | 'recipe' | 'recipe-without-schema' | 'changes' | 'cut-off';
       const send = (status: number, payload: unknown) => {
         res.writeHead(status, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(payload));
@@ -149,6 +160,8 @@ export async function startMockGemini(
           return send(200, reply(JSON.stringify(RECIPE_ANSWER)));
         case 'recipe':
           return send(200, reply(JSON.stringify(RECIPE_ANSWER)));
+        case 'changes':
+          return send(200, reply(JSON.stringify(CHANGES_ANSWER)));
         case 'cut-off':
           return send(200, reply(JSON.stringify(RECIPE_ANSWER).slice(0, 200)));
         case 'refused':

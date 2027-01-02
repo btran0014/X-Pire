@@ -41,9 +41,13 @@ type Result = {
 };
 
 /** The answer with its recipe cards written out, to read and to check. */
-function asText({ reply, recipes }: Answer): string {
+function asText({ reply, recipes, changes }: Answer): string {
   return [
     reply,
+    ...changes.map(({ change: { kind, name, ...rest } }) => {
+      const { itemId: _id, ...details } = rest as Record<string, unknown>;
+      return `  > ${kind} ${name} ${JSON.stringify(details)}`;
+    }),
     ...recipes.map((r) =>
       [
         `\n[${r.title}] ${r.summary} (${r.minutes} min, ${r.difficulty}, serves ${r.servings})`,
@@ -74,7 +78,7 @@ async function run(c: Case): Promise<Result> {
       items: c.food.map((f, i) => ({
         id: `food-${i}`,
         name: f.name,
-        quantity: 1,
+        quantity: f.quantity ?? 1,
         storage: f.storage ?? 'fridge',
         expires_on: addDays(TODAY, f.days),
       })),

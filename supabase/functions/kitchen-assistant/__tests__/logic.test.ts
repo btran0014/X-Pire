@@ -194,10 +194,41 @@ describe('geminiRequestBodies', () => {
     expect(others).toEqual([]);
     expect(body.contents.map((c) => c.role)).toEqual(['user', 'model', 'user']);
     const question = body.contents[2]?.parts[0]?.text ?? '';
-    expect(question).toContain('Today is Thu, Dec 31.');
+    expect(question).toContain('Today is Thu, Dec 31 (2026-12-31).');
     expect(question).toContain('- Spinach | quantity 1 | fridge | use by tomorrow');
     expect(question).toContain('Allergies: Peanuts');
     expect(question.endsWith('Question: Make it vegetarian')).toBe(true);
+  });
+
+  it('proposes changes only to an app that can confirm them', () => {
+    expect(systemPrompt([])).toMatch(/You can't change their food list/);
+    expect(systemPrompt(['recipes'])).toMatch(/You can't change their food list/);
+    expect(systemPrompt(['recipes'])).not.toContain('"changes"');
+    expect(systemPrompt(['recipes', 'changes'])).not.toMatch(/You can't change their food list/);
+
+    const answer = JSON.stringify({ reply: 'OK', changes: [{ type: 'used_up', ref: 'i2' }] });
+    expect(parseAnswer(answer, kitchen).changes).toEqual([]);
+    expect(parseAnswer(answer, { ...kitchen, canShow: ['changes'] }).changes).toHaveLength(1);
+  });
+
+  it('tells the model what became of a proposal', () => {
+    const changes = [{ kind: 'used_up', itemId: 'id of Spinach', name: 'Spinach' }] as const;
+    const [body] = geminiRequestBodies({
+      ...kitchen,
+      canShow: ['recipes', 'changes'],
+      message: 'And now?',
+      history: [
+        { role: 'assistant', content: 'A', changes: [...changes], confirmed: null },
+        { role: 'assistant', content: 'B', changes: [...changes], confirmed: false },
+      ],
+    });
+    expect(body.contents.slice(0, 2).map((c) => JSON.parse(c.parts[0]!.text).confirmed)).toEqual([
+      'not yet',
+      false,
+    ]);
+    // In its own words, with today's ref instead of our id.
+    expect(body.contents[0]!.parts[0]!.text).toContain('"type":"used_up","ref":"i2"');
+    expect(body.contents[0]!.parts[0]!.text).not.toContain('id of Spinach');
   });
 
   it('asks for cards only when the app can show them', () => {
@@ -205,7 +236,7 @@ describe('geminiRequestBodies', () => {
     expect(systemPrompt(['recipes'])).toMatch(/Reply with JSON only/);
   });
 
-  it('asks for recipes as JSON, with refs only on food that may be cooked', () => {
+  it('asks for recipes as JSON, and gives every food a ref', () => {
     const recipe = parseAnswer(JSON.stringify(ANSWER), kitchen).recipes;
     const bodies = geminiRequestBodies({
       ...kitchen,
@@ -214,7 +245,7 @@ describe('geminiRequestBodies', () => {
     });
     expect(bodies).toHaveLength(3);
     const [earlier, question] = bodies[0].contents.map((c) => c.parts[0]!.text);
-    expect(question).toContain('- Ham | quantity 1');
+    expect(question).toContain('- i1 | Ham | quantity 1');
     expect(question).toContain('- i2 | Spinach | quantity 1');
     expect(JSON.parse(earlier!)).toMatchObject({
       reply: 'Try this.',
@@ -263,6 +294,7 @@ describe('parseAnswer', () => {
     expect(parseAnswer('Eat the spinach.', kitchen)).toEqual({
       reply: 'Eat the spinach.',
       recipes: [],
+      changes: [],
     });
     for (const text of ['{"reply": "Eat', '{}', 'null']) {
       expect(errorOf(() => parseAnswer(text, kitchen)).code).toBe('ai_bad_response');

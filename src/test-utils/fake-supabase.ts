@@ -96,6 +96,7 @@ class Backend {
     question: string,
     answer: string,
     recipes: unknown[] = [],
+    actions: unknown[] = [],
   ) {
     for (const [role, content] of [
       ['user', question],
@@ -110,6 +111,8 @@ class Backend {
         request_id: requestId,
         role,
         content,
+        actions: role === 'assistant' ? actions : [],
+        actions_applied: null,
       });
     }
     const message_id = this.tables.chat_messages.at(-1)!.id;
@@ -359,6 +362,29 @@ function searchShelfLife(args: { query: string; storage_filter?: string; max_res
     .slice(0, args.max_results ?? 8);
 }
 
+/** The kinds the screen tests use. supabase/tests covers the real function. */
+function applyChatActions(args: {
+  p_message_id: string;
+  p_chosen: { index: number; expiresOn?: string }[];
+}) {
+  const message = backend.tables.chat_messages.find((m) => m.id === args.p_message_id);
+  if (!message) return null;
+  message.actions_applied ??= args.p_chosen.map(({ index, expiresOn }) => {
+    const action = (message.actions as Row[])[index]!;
+    const food = backend.tables.items.find((i) => i.id === action.itemId && i.status === 'active');
+    if (action.kind === 'add') {
+      const { name, quantity, storage, boughtOn } = action;
+      const expires_on = expiresOn ?? action.expiresOn;
+      const row = { name, quantity, storage, purchased_on: boughtOn, expires_on };
+      backend.tables.items.push(backend.itemDefaults(row));
+    } else if (food && action.kind === 'used_up') {
+      food.status = 'consumed';
+    }
+    return { index, ...(expiresOn && { expiresOn }), done: action.kind === 'add' || !!food };
+  });
+  return message.actions_applied;
+}
+
 export const supabase = {
   from: (table: keyof Tables) => new Query(table),
   rpc: async (fn: string, args: Record<string, unknown>) => {
@@ -369,6 +395,7 @@ export const supabase = {
     if (fn === 'search_shelf_life') {
       return { data: searchShelfLife(args as never), error: null };
     }
+    if (fn === 'apply_chat_actions') return { data: applyChatActions(args as never), error: null };
     return { data: null, error: new Error(`fake-supabase: no rpc ${fn}`) };
   },
   functions: {

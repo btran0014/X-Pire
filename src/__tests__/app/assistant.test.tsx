@@ -214,7 +214,7 @@ describe('Recipes', () => {
 
     expect(await screen.findByText('Cook the eggs.')).toBeOnTheScreen();
     expect(screen.getByText('3 min · Done when just set')).toBeOnTheScreen();
-    expect(asked()[0]).toMatchObject({ canShow: ['recipes'] });
+    expect(asked()[0]).toMatchObject({ canShow: ['recipes', 'changes'] });
   });
 
   appTest('changes the amounts with the number of people', async () => {
@@ -378,6 +378,97 @@ describe('Cooking', () => {
       tap({ notification: { request: { content: { data } } } } as unknown as NotificationResponse),
     );
     expect(await screen.findByText('Step 2 of 2')).toBeOnTheScreen();
+  });
+});
+
+describe('Changes by chat', () => {
+  /** Answers with a proposal, as the function saves it. */
+  function assistantProposes(...actions: object[]) {
+    const backend = fakeBackend();
+    backend.functions['kitchen-assistant'] = (body) => {
+      const { message, requestId } = body as Question;
+      const conversationId = backend.seedChat(message, []);
+      backend.addTurn(conversationId, requestId, message, 'Confirm it below.', [], actions);
+      const messageId = backend.tables.chat_messages.at(-1)!.id;
+      return { conversationId, reply: 'Confirm it below.', messageId, actions };
+    };
+  }
+  const applied = () => fakeBackend().calls.filter((c) => c.name === 'rpc.apply_chat_actions');
+  const stored = (name: string) => fakeBackend().tables.items.find((i) => i.name === name);
+  const usedUp = (food: { id: string; name: string }) => ({
+    kind: 'used_up',
+    itemId: food.id,
+    name: food.name,
+  });
+  const newFood = {
+    kind: 'add',
+    name: 'Oat milk',
+    quantity: 2,
+    storage: 'fridge',
+    boughtOn: today(),
+    expiresOn: today(),
+    source: 'ai',
+  };
+
+  appTest('changes nothing until it is confirmed, and leaves out what is unticked', async () => {
+    const [milk, ham] = fakeBackend().seedItems([item('Milk', 2), item('Ham', 3)]);
+    assistantProposes(usedUp(milk!), usedUp(ham!), newFood);
+    await renderApp('/assistant');
+    await ask('I finished the milk and the ham, and bought two oat milks');
+
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Ham: Used up' }));
+    expect(screen.getByRole('checkbox', { name: 'Oat milk: Add 2 to the fridge' })).toBeChecked();
+    expect(screen.getByText('An AI estimate, so check the package')).toBeOnTheScreen();
+    expect(stored('Milk')!.status).toBe('active');
+    expect(stored('Oat milk')).toBeUndefined();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText(/Added to the fridge/)).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeOnTheScreen();
+    expect(stored('Milk')!.status).toBe('consumed');
+    expect(stored('Ham')!.status).toBe('active');
+    expect(stored('Oat milk')!.quantity).toBe(2);
+    expect(applied()[0]!.args).toMatchObject({ p_chosen: [{ index: 0 }, { index: 2 }] });
+  });
+
+  appTest('changes nothing when they say no', async () => {
+    const [milk] = fakeBackend().seedItems([item('Milk', 2)]);
+    assistantProposes(usedUp(milk!));
+    await renderApp('/assistant');
+    await ask('I finished the milk');
+    await fireEvent.press(await screen.findByRole('button', { name: "Don't change" }));
+    expect(await screen.findByText('Your kitchen stayed as it was.')).toBeOnTheScreen();
+    expect(stored('Milk')!.status).toBe('active');
+  });
+
+  appTest('asks for a date when nobody knows one', async () => {
+    assistantProposes({ ...newFood, expiresOn: null, source: 'manual' });
+    await renderApp('/assistant');
+    await ask('I bought oat milk');
+    expect(await screen.findByText('Set a date for Oat milk, or untick it.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+  });
+
+  appTest('says so when it could not be saved, and can be tried again', async () => {
+    const [milk] = fakeBackend().seedItems([item('Milk', 2)]);
+    assistantProposes(usedUp(milk!));
+    fakeBackend().failNext('rpc.apply_chat_actions');
+    await renderApp('/assistant');
+    await ask('I finished the milk');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText(/Can't reach the server/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(stored('Milk')!.status).toBe('consumed'));
+  });
+
+  appTest('a past chat shows what was decided, also for food that had changed', async () => {
+    const backend = fakeBackend();
+    const [milk] = backend.seedItems([{ ...item('Milk', 2), status: 'consumed' }]);
+    const chat = backend.seedChat('Milk', []);
+    backend.addTurn(chat, backend.newId(), 'All gone', 'OK?', [], [usedUp(milk!)]);
+    await renderApp(`/assistant?chat=${chat}`);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText(/already different/)).toBeOnTheScreen();
   });
 });
 

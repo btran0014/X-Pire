@@ -56,7 +56,8 @@ npx supabase test db
 
 pgTAP files in `supabase/tests/database/`: `rls.test.sql` (users can't reach each other's
 data), `assistant.test.sql` (the same for conversations and allergies, plus the question limits), `recipes.test.sql` (only
-"I made this" can be changed from the app) and `shelf_life_search.test.sql` (FoodKeeper search).
+"I made this" can be changed from the app), `chat_actions.test.sql` (confirmed changes: only what was proposed, once, all or
+nothing) and `shelf_life_search.test.sql` (FoodKeeper search).
 
 ## Integration tests
 
@@ -158,7 +159,7 @@ phone photos of receipts, each with a `cases/<name>.json`, for an eval that refl
 `scripts/assistant-eval/` asks the questions in `cases.ts` with the exact prompt that
 `kitchen-assistant` uses, prints every answer and checks it: soonest food first, allergies
 respected, nothing invented, kitchen topics only, no obeying instructions hidden in a food's name,
-and every recipe card complete enough for a beginner.
+every recipe card complete enough for a beginner, and changes proposed only for what really happened.
 The checks catch clear mistakes only, so **read the answers too**.
 
 ```bash
