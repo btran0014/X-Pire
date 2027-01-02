@@ -110,6 +110,7 @@ export default function RootLayout() {
                 name="assistant/recipe/[id]"
                 options={{ title: 'Recipe', headerBackTitle: ASSISTANT_NAME }}
               />
+              <Stack.Screen name="assistant/cook/[id]" options={{ title: 'Cooking' }} />
               <Stack.Screen name="product/scan" options={{ title: 'Scan barcode' }} />
               <Stack.Screen name="product/find" options={{ title: 'Find product' }} />
             </Stack>

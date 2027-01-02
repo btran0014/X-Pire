@@ -118,6 +118,18 @@ export function formatAmount(
   return `${number} ${plural}`;
 }
 
+/** Words too common in food names to point at one: "fresh basil", "ground beef". */
+const VAGUE = /^(and|the|for|with|fresh|dried|ground|large|small|baby|whole|plain|sliced|chopped)$/;
+
+/** What a step uses, for its amounts: steps are written without them, as the number of people changes. */
+export function ingredientsInStep(text: string, ingredients: readonly Ingredient[]): Ingredient[] {
+  // Without the plural, so "tomatoes" and "tomato" meet.
+  const words = (s: string) =>
+    (s.toLowerCase().match(/\p{L}{3,}/gu) ?? []).map((w) => w.replace(/(?<=..)(es|s)$/, ''));
+  const used = new Set(words(text));
+  return ingredients.filter((i) => words(i.name).some((w) => !VAGUE.test(w) && used.has(w)));
+}
+
 export type Groups = {
   /** With the food as it is now, for its date. No food when the kitchen couldn't be loaded. */
   kitchen: { ingredient: Ingredient; item: Item | null }[];

@@ -1,8 +1,10 @@
 // Web preview: local notifications aren't supported, so reminders are a no-op.
+import type { Timer } from '../assistant/timers';
 import type { Item } from '../items/types';
 import type { ReminderSettings } from './plan';
 
 export type PermissionState = 'granted' | 'undetermined' | 'denied';
+export type CookingStep = Pick<Timer, 'recipeId' | 'step' | 'servings'>;
 
 export const remindersSupported = false;
 
@@ -23,6 +25,8 @@ export async function countScheduled(): Promise<number> {
   return 0;
 }
 export async function sendTestNotification(): Promise<void> {}
-export function onReminderTapped(_handler: () => void): () => void {
+export async function scheduleTimerNotification(_timer: Timer): Promise<void> {}
+export async function cancelTimerNotification(_timer: CookingStep): Promise<void> {}
+export function onNotificationTapped(_handler: (cooking: CookingStep | null) => void): () => void {
   return () => {};
 }

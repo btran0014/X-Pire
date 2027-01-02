@@ -17,11 +17,13 @@ export function MadeSheet({
   recipeId,
   food,
   onClose,
+  onMade,
 }: {
   recipeId: string;
   /** What the recipe used from the kitchen, as it was when this opened. */
   food: readonly Item[];
   onClose: () => void;
+  onMade?: () => void;
 }) {
   const made = useMadeRecipe();
   const [usedUp, setUsedUp] = useState<readonly string[]>([]);
@@ -62,7 +64,17 @@ export function MadeSheet({
       <Button
         label={usedUp.length > 0 ? 'Save' : 'Some of everything is left'}
         loading={made.isPending}
-        onPress={() => made.mutate({ id: recipeId, usedUp }, { onSuccess: onClose })}
+        onPress={() =>
+          made.mutate(
+            { id: recipeId, usedUp },
+            {
+              onSuccess: () => {
+                onClose();
+                onMade?.();
+              },
+            },
+          )
+        }
       />
     </BottomSheet>
   );

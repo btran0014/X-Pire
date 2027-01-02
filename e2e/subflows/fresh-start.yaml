@@ -2,6 +2,9 @@
 appId: com.xpire.app
 ---
 - runFlow: dismiss-anr.yaml
+# Close the app before its data is cleared. Cleared while open, Android removes its old window
+# about a second later and can take the newly started app with it, leaving only the splash screen.
+- stopApp
 - launchApp:
     clearState: true
 - runFlow: dismiss-anr.yaml

@@ -108,7 +108,7 @@ src/features/items/      food items: data, form, list rows
 src/features/scan/       receipt photo, upload, review
 src/features/products/   Open Food Facts, barcodes, emoji, product picker
 src/features/reminders/  notification planning and scheduling
-src/features/assistant/  Julienne: chat, past chats, recipes, allergies and diet
+src/features/assistant/  Julienne: chat, past chats, recipes, cooking timers, allergies and diet
 src/features/account/    email account, export, delete
 supabase/migrations/     database schema, security rules, FoodKeeper data
 supabase/functions/      parse-receipt, kitchen-assistant, delete-account; shared code in _shared/
