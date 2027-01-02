@@ -1,0 +1,19 @@
+# The allergies the kitchen assistant must respect are saved without a Save button.
+appId: com.xpire.app
+name: Allergies are saved as they are ticked
+---
+- runFlow: ../subflows/fresh-start.yaml
+- tapOn: 'Julienne'
+- tapOn: '.*Allergies and diet.*'
+- extendedWaitUntil:
+    visible: 'Peanuts'
+    timeout: 15000
+- tapOn: 'Peanuts'
+- tapOn: 'Sesame'
+- takeScreenshot: allergies
+- back
+- assertVisible: '.*Peanuts, Sesame.*'
+# The same row in Settings reads what was saved.
+- tapOn: 'Settings'
+- scrollUntilVisible:
+    element: '.*Peanuts, Sesame.*'

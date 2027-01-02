@@ -8,6 +8,7 @@ import { AppState, Platform, useColorScheme } from 'react-native';
 
 import { AuthGate } from '@/components/auth-gate';
 import { Colors, DisplayFont } from '@/constants/theme';
+import { ASSISTANT_NAME } from '@/features/assistant/types';
 import { ReminderSync } from '@/features/reminders/reminder-sync';
 import { AuthProvider } from '@/providers/auth-provider';
 
@@ -96,6 +97,14 @@ export default function RootLayout() {
               <Stack.Screen
                 name="scan/review"
                 options={{ title: 'Review receipt', headerBackTitle: 'Scan' }}
+              />
+              <Stack.Screen
+                name="assistant/history"
+                options={{ title: 'Past chats', headerBackTitle: ASSISTANT_NAME }}
+              />
+              <Stack.Screen
+                name="assistant/preferences"
+                options={{ title: 'Allergies and diet' }}
               />
               <Stack.Screen name="product/scan" options={{ title: 'Scan barcode' }} />
               <Stack.Screen name="product/find" options={{ title: 'Find product' }} />

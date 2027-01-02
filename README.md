@@ -23,15 +23,15 @@ How the interface is built and how to add to it: [docs/ui-guide.md](docs/ui-guid
 
 ## Stack
 
-| Part                | Choice                                                                                    |
-| ------------------- | ----------------------------------------------------------------------------------------- |
-| App                 | Expo SDK 58, TypeScript, Expo Router, TanStack Query, react-hook-form + zod               |
-| Backend             | Supabase: Postgres with Row Level Security, Auth (anonymous + email code), Edge Functions |
-| Receipt reading     | Gemini `gemini-3.5-flash-lite` in the `parse-receipt` edge function                       |
-| Kitchen assistant   | Gemini `gemini-3.5-flash-lite` in the `kitchen-assistant` edge function (no screen yet)   |
-| Shelf life          | USDA FSIS FoodKeeper (public domain), seeded into `shelf_life`                            |
-| Products and photos | Open Food Facts (ODbL / CC BY-SA), called from the phone                                  |
-| Reminders           | expo-notifications (local, scheduled on the device)                                       |
+| Part                | Choice                                                                                       |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| App                 | Expo SDK 58, TypeScript, Expo Router, TanStack Query, react-hook-form + zod                  |
+| Backend             | Supabase: Postgres with Row Level Security, Auth (anonymous + email code), Edge Functions    |
+| Receipt reading     | Gemini `gemini-3.5-flash-lite` in the `parse-receipt` edge function                          |
+| Kitchen assistant   | Gemini `gemini-3.5-flash-lite` in the `kitchen-assistant` edge function, on the Julienne tab |
+| Shelf life          | USDA FSIS FoodKeeper (public domain), seeded into `shelf_life`                               |
+| Products and photos | Open Food Facts (ODbL / CC BY-SA), called from the phone                                     |
+| Reminders           | expo-notifications (local, scheduled on the device)                                          |
 
 ## Run it
 
@@ -108,6 +108,7 @@ src/features/items/      food items: data, form, list rows
 src/features/scan/       receipt photo, upload, review
 src/features/products/   Open Food Facts, barcodes, emoji, product picker
 src/features/reminders/  notification planning and scheduling
+src/features/assistant/  Julienne: chat, past chats, allergies and diet
 src/features/account/    email account, export, delete
 supabase/migrations/     database schema, security rules, FoodKeeper data
 supabase/functions/      parse-receipt, kitchen-assistant, delete-account; shared code in _shared/

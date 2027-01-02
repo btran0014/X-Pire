@@ -11,10 +11,12 @@ type StepperProps = {
   onChange: (value: number) => void;
   min?: number;
   max?: number;
+  /** What is being counted, for screen readers. */
+  label?: string;
 };
 
 /** Minus, number, plus. */
-export function Stepper({ value, onChange, min = 1, max = 999 }: StepperProps) {
+export function Stepper({ value, onChange, min = 1, max = 999, label = 'Quantity' }: StepperProps) {
   const theme = useTheme();
   return (
     <View style={[styles.track, { backgroundColor: theme.well }]}>
@@ -27,7 +29,7 @@ export function Stepper({ value, onChange, min = 1, max = 999 }: StepperProps) {
         variant="bodyStrong"
         center
         accessibilityLiveRegion="polite"
-        accessibilityLabel={`Quantity ${value}`}
+        accessibilityLabel={`${label} ${value}`}
         style={styles.value}>
         {value}
       </AppText>

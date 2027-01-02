@@ -374,7 +374,7 @@ app.json, .env.example
 Julienne, an AI kitchen buddy, arrives in five pull requests, each complete by itself:
 
 1. Backend: saved conversations, allergies and diet, question limits, and the `kitchen-assistant` function.
-2. The Julienne tab: chat, past chats, allergies and diet.
+2. The Julienne tab: chat, past chats, allergies and diet (`src/features/assistant/`).
 3. Recipe cards and a recipe screen, "I made this", allergy warnings.
 4. Cooking mode: one step at a time, timers, screen stays on.
 5. Changes by chat ("I finished the milk"), always confirmed by the user.

@@ -10,12 +10,13 @@ import { Notice } from '@/components/message';
 import { DoorHeader, Section, SheetScreen } from '@/components/screen';
 import { AppText } from '@/components/text';
 import { Space } from '@/constants/theme';
-import { parseReceipt, ScanError } from '@/features/scan/api';
+import { parseReceipt } from '@/features/scan/api';
 import { PermissionDeniedError, pickReceiptPhoto, shrinkForUpload } from '@/features/scan/image';
 import { scanKey } from '@/features/scan/review';
 import { useTheme } from '@/hooks/use-theme';
 import { useToday } from '@/hooks/use-today';
 import type { IsoDate } from '@/lib/dates';
+import { FunctionError } from '@/lib/functions';
 
 type Status =
   | { step: 'idle' }
@@ -63,7 +64,7 @@ export default function ScanScreen() {
       router.push({ pathname: '/scan/review', params: { receiptId: result.receiptId } });
     } catch (error) {
       const message =
-        error instanceof PermissionDeniedError || error instanceof ScanError
+        error instanceof PermissionDeniedError || error instanceof FunctionError
           ? error.message
           : 'Something went wrong. Try again.';
       setStatus({ step: 'error', message });

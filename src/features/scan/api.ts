@@ -1,7 +1,5 @@
-import { FunctionsHttpError } from '@supabase/supabase-js';
-
 import type { IsoDate } from '@/lib/dates';
-import { supabase } from '@/lib/supabase';
+import { callFunction } from '@/lib/functions';
 
 import type { ExpirySource, StorageLocation } from '../items/types';
 import type { ReceiptImage } from './image';
@@ -32,29 +30,10 @@ export type ScanResult = {
   items: ScannedItem[];
 };
 
-export class ScanError extends Error {
-  constructor(
-    message: string,
-    public code: string,
-  ) {
-    super(message);
-  }
-}
-
-export async function parseReceipt(image: ReceiptImage, purchasedOn: IsoDate): Promise<ScanResult> {
-  const { data, error } = await supabase.functions.invoke<ScanResult>('parse-receipt', {
-    body: { image: image.base64, mimeType: image.mimeType, purchasedOn },
-  });
-  if (error) {
-    if (error instanceof FunctionsHttpError) {
-      const body = (await error.context.json().catch(() => null)) as {
-        error?: string;
-        message?: string;
-      } | null;
-      throw new ScanError(body?.message ?? 'Could not read the receipt.', body?.error ?? 'http');
-    }
-    throw new ScanError("Can't reach the server. Check your connection and try again.", 'network');
-  }
-  if (!data) throw new ScanError('Empty response from the server.', 'empty');
-  return data;
+export function parseReceipt(image: ReceiptImage, purchasedOn: IsoDate): Promise<ScanResult> {
+  return callFunction<ScanResult>(
+    'parse-receipt',
+    { image: image.base64, mimeType: image.mimeType, purchasedOn },
+    'Could not read the receipt.',
+  );
 }

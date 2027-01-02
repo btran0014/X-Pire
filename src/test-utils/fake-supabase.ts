@@ -11,17 +11,34 @@
  * Items belong to a user and only the signed-in user's own are reachable, like RLS does it.
  * Real database rules (RLS, constraints) are covered by supabase/tests and tests/integration.
  */
+import { FunctionsHttpError } from '@supabase/supabase-js';
+
 import type { Item, ShelfLife } from '@/features/items/types';
 
 type Row = Record<string, unknown>;
-type Tables = { items: Row[]; shelf_life: Row[]; receipts: Row[] };
+type Tables = {
+  items: Row[];
+  shelf_life: Row[];
+  receipts: Row[];
+  chat_conversations: Row[];
+  chat_messages: Row[];
+  kitchen_preferences: Row[];
+};
+const noRows = (): Tables => ({
+  items: [],
+  shelf_life: [],
+  receipts: [],
+  chat_conversations: [],
+  chat_messages: [],
+  kitchen_preferences: [],
+});
 type Result = { data: unknown; error: Error | null };
 type FunctionHandler = (body: unknown) => unknown | Promise<unknown>;
 
 export const FAKE_USER_ID = '00000000-0000-4000-8000-000000000001';
 
 class Backend {
-  tables: Tables = { items: [], shelf_life: [], receipts: [] };
+  tables: Tables = noRows();
   /** Every call that reached the fake server, in order: `items.insert`, `rpc.search_shelf_life`… */
   calls: { name: string; args: unknown }[] = [];
   functions: Record<string, FunctionHandler> = {};
@@ -36,7 +53,7 @@ class Backend {
   private nextId = 1;
 
   reset() {
-    this.tables = { items: [], shelf_life: [], receipts: [] };
+    this.tables = noRows();
     this.calls = [];
     this.functions = {};
     this.session = null;
@@ -49,6 +66,43 @@ class Backend {
   /** Makes the next `times` calls with this name (`items.select`, `rpc.search_shelf_life`…) fail. */
   failNext(name: string, message = 'Network request failed', times = 1) {
     this.failures.set(name, { error: new Error(message), times });
+  }
+
+  /** Makes the next call to an edge function be refused, the way our functions refuse things. */
+  refuseNext(fn: string, code: string, message: string) {
+    const response = { json: async () => ({ error: code, message }) };
+    this.failures.set(`functions.${fn}`, { error: new FunctionsHttpError(response), times: 1 });
+  }
+
+  /** Saves a chat as the kitchen-assistant function would. Returns its id. */
+  seedChat(title: string, turns: [question: string, answer: string][], updatedAt = new Date()) {
+    const id = this.newId();
+    this.tables.chat_conversations.push({
+      id,
+      user_id: FAKE_USER_ID,
+      title,
+      updated_at: updatedAt.toISOString(),
+    });
+    for (const [question, answer] of turns) this.addTurn(id, this.newId(), question, answer);
+    return id;
+  }
+
+  addTurn(conversationId: string, requestId: string, question: string, answer: string) {
+    for (const [role, content] of [
+      ['user', question],
+      ['assistant', answer],
+    ] as const) {
+      this.tables.chat_messages.push({
+        id: this.newId(),
+        // Zero-padded: this fake sorts as text.
+        seq: String(this.nextId).padStart(6, '0'),
+        user_id: FAKE_USER_ID,
+        conversation_id: conversationId,
+        request_id: requestId,
+        role,
+        content,
+      });
+    }
   }
 
   takeFailure(name: string): Error | null {
@@ -117,7 +171,7 @@ export function fakeBackend(): Backend {
 }
 
 class Query implements PromiseLike<Result> {
-  private op: 'select' | 'insert' | 'update' | 'delete' = 'select';
+  private op: 'select' | 'insert' | 'update' | 'upsert' | 'delete' = 'select';
   private payload: Row | Row[] | null = null;
   private filters: [string, unknown][] = [];
   private anyOf: [string, unknown[]][] = [];
@@ -142,6 +196,12 @@ class Query implements PromiseLike<Result> {
   update(changes: Row) {
     this.op = 'update';
     this.payload = changes;
+    return this;
+  }
+  /** One row per user, like kitchen_preferences. */
+  upsert(row: Row) {
+    this.op = 'upsert';
+    this.payload = row;
     return this;
   }
   delete() {
@@ -191,7 +251,7 @@ class Query implements PromiseLike<Result> {
   }
 
   private matches = (row: Row) =>
-    (this.table !== 'items' || row.user_id === backend.session?.user.id) &&
+    (!('user_id' in row) || row.user_id === backend.session?.user.id) &&
     this.filters.every(([col, val]) => row[col] === val) &&
     this.anyOf.every(([col, vals]) => vals.includes(row[col])) &&
     this.excluded.every(([col, val]) => row[col] !== val);
@@ -224,6 +284,12 @@ class Query implements PromiseLike<Result> {
           : { id: backend.newId(), ...row },
       );
       rows.push(...out);
+    } else if (this.op === 'upsert') {
+      const row = this.payload as Row;
+      const existing = rows.find((r) => r.user_id === row.user_id);
+      if (existing) Object.assign(existing, row);
+      else rows.push({ ...row });
+      out = [existing ?? row];
     } else if (this.op === 'update') {
       out = rows.filter(this.matches);
       out.forEach((row) =>
@@ -232,6 +298,12 @@ class Query implements PromiseLike<Result> {
     } else {
       out = rows.filter(this.matches);
       backend.tables[this.table] = rows.filter((row) => !this.matches(row));
+      if (this.table === 'chat_conversations') {
+        const gone = out.map((row) => row.id);
+        backend.tables.chat_messages = backend.tables.chat_messages.filter(
+          (m) => !gone.includes(m.conversation_id),
+        );
+      }
     }
 
     if (this.op !== 'select' && !this.returning) return { data: null, error: null };

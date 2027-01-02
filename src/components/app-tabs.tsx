@@ -3,6 +3,7 @@ import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Space } from '@/constants/theme';
+import { ASSISTANT_NAME } from '@/features/assistant/types';
 import { useTheme } from '@/hooks/use-theme';
 
 import { Icon, type IconName } from './icon';
@@ -11,6 +12,7 @@ import { Icon, type IconName } from './icon';
 const TABS: { name: string; title: string; icon: IconName; iconActive: IconName }[] = [
   { name: 'index', title: 'Kitchen', icon: 'pot-steam-outline', iconActive: 'pot-steam' },
   { name: 'scan', title: 'Scan', icon: 'receipt-text-outline', iconActive: 'receipt-text' },
+  { name: 'assistant', title: ASSISTANT_NAME, icon: 'chat-outline', iconActive: 'chat' },
   { name: 'settings', title: 'Settings', icon: 'cog-outline', iconActive: 'cog' },
 ];
 
@@ -25,6 +27,8 @@ export default function AppTabs() {
     <Tabs
       screenOptions={{
         headerShown: false,
+        // Leaves the room to what is being typed.
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: theme.text,
         tabBarInactiveTintColor: theme.textSecondary,
         tabBarStyle: {

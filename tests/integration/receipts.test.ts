@@ -4,7 +4,8 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from '@jest/globals';
 
-import { parseReceipt, ScanError } from '@/features/scan/api';
+import { parseReceipt } from '@/features/scan/api';
+import { FunctionError } from '@/lib/functions';
 import { todayIso } from '@/lib/dates';
 import { supabase } from '@/lib/supabase';
 
@@ -85,7 +86,7 @@ describe('parse-receipt', () => {
 
   it('retries when Gemini is overloaded, then says it is busy', async () => {
     const error = await scan('busy').catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ScanError);
+    expect(error).toBeInstanceOf(FunctionError);
     expect(error).toMatchObject({
       code: 'ai_busy',
       message: 'The AI service is busy. Try again in a minute.',
