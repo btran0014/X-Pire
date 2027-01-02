@@ -39,7 +39,8 @@ export default function CookScreen() {
 
 /** One step at a time, in large text, with the screen kept on: hands are busy and dirty. */
 function Cook({ saved: { id, recipe } }: { saved: SavedRecipe }) {
-  useKeepAwake();
+  // Without this, leaving before the screen lock was granted is an uncaught error.
+  useKeepAwake(undefined, { suppressDeactivateWarnings: true });
   const params = useLocalSearchParams<Params>();
   const items = useActiveItems();
   const { timers, silent, start, stop } = useTimers();
