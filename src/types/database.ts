@@ -214,7 +214,7 @@ export type Database = {
           id: string;
           message_id: string;
           position: number;
-          recipe: Json;
+          recipe: NonNullable<Json>;
           user_id: string;
         };
         Insert: {
@@ -223,7 +223,7 @@ export type Database = {
           id?: string;
           message_id: string;
           position: number;
-          recipe: Json;
+          recipe: NonNullable<Json>;
           user_id: string;
         };
         Update: {
@@ -232,7 +232,7 @@ export type Database = {
           id?: string;
           message_id?: string;
           position?: number;
-          recipe?: Json;
+          recipe?: NonNullable<Json>;
           user_id?: string;
         };
         Relationships: [
