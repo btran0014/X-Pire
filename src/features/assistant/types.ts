@@ -1,5 +1,7 @@
 import type { Tables } from '@/types/database';
 
+import type { SavedRecipe } from './recipe';
+
 /** What the kitchen assistant is called everywhere in the app. Its prompt has the name too. */
 export const ASSISTANT_NAME = 'Julienne';
 
@@ -13,10 +15,16 @@ export type ChatMessage = {
   requestId: string;
   role: 'user' | 'assistant';
   content: string;
+  recipes: SavedRecipe[];
 };
 
 /** A question with its answer, which is how the chat is shown. */
-export type Turn = { requestId: string; question: string; answer: string | null };
+export type Turn = {
+  requestId: string;
+  question: string;
+  answer: string | null;
+  recipes: SavedRecipe[];
+};
 
 export type Preferences = Pick<
   Tables<'kitchen_preferences'>,

@@ -19,11 +19,15 @@ const PLAIN_REPLY = CHAT_REPLY.replaceAll('**', '');
 let gemini: MockGemini;
 let me = '';
 
-type Answer = { conversationId: string; reply: string };
+type Answer = {
+  conversationId: string;
+  reply: string;
+  recipes: { id: string; recipe: any; cooked_at: string | null }[];
+};
 
 async function ask(
   message: string,
-  options: { conversationId?: string | null; requestId?: string } = {},
+  options: { conversationId?: string | null; requestId?: string; canShow?: string[] } = {},
 ): Promise<Answer> {
   const { data, error } = await supabase.functions.invoke<Answer>('kitchen-assistant', {
     body: { conversationId: null, requestId: randomUUID(), ...options, message, today },
@@ -77,7 +81,9 @@ describe('kitchen-assistant', () => {
 
     expect(answer.reply).toBe(PLAIN_REPLY);
     const question = lastQuestion();
+    // No refs and no cards: this is what an app without recipe cards sends.
     expect(question).toContain('- Spinach | quantity 1 | fridge | use by tomorrow');
+    expect(answer.recipes).toEqual([]);
     expect(question).toContain('Allergies: Peanuts');
     expect(question).toContain('Usually cooks for: 3');
     expect(question).not.toContain('lobster');
@@ -138,11 +144,49 @@ describe('kitchen-assistant', () => {
   it.each([
     ['scenario:busy', 'ai_busy'],
     ['scenario:refused', 'ai_bad_response'],
+    ['scenario:cut-off', 'ai_bad_response'],
   ])('saves nothing when the AI fails (%s)', async (message, code) => {
-    await expect(ask(message)).rejects.toMatchObject({ error: code });
+    await expect(ask(message, { canShow: ['recipes'] })).rejects.toMatchObject({ error: code });
     expect(await messages()).toEqual([]);
     expect((await supabase.from('chat_conversations').select('id')).data).toEqual([]);
   });
+
+  it.each(['scenario:recipe', 'scenario:recipe-without-schema'])(
+    'saves recipe cards linked to the food at home (%s)',
+    async (message) => {
+      const spinach = await addFood('Spinach', 1);
+      await supabase.from('kitchen_preferences').insert({ allergies: ['Eggs'] });
+      const requestId = randomUUID();
+
+      const answer = await ask(message, { requestId, canShow: ['recipes'] });
+
+      expect(answer.reply).toBe('Your spinach goes first.');
+      // The half recipe is dropped.
+      expect(answer.recipes).toHaveLength(1);
+      const [card] = answer.recipes;
+      expect(card!.recipe.ingredients).toMatchObject([
+        { name: 'Spinach', source: 'kitchen', itemId: spinach.id },
+        { name: 'Eggs', source: 'buy', itemId: null },
+      ]);
+      expect(card!.recipe.warnings).toEqual([{ allergy: 'Eggs', food: 'eggs' }]);
+
+      // The same cards, not new ones, when the reply got lost.
+      expect(await ask(message, { requestId, canShow: ['recipes'] })).toEqual(answer);
+
+      // A follow-up tells the model what it suggested.
+      await ask('Make it vegan', {
+        conversationId: answer.conversationId,
+        canShow: ['recipes'],
+      });
+      expect(gemini.requests.at(-1)?.body.contents[1].parts[0].text).toContain('Spinach omelette');
+
+      // The app may say that it was cooked, and nothing else.
+      const cooked = { cooked_at: new Date().toISOString() };
+      expect((await supabase.from('recipes').update(cooked).eq('id', card!.id)).error).toBeNull();
+      const edit = await supabase.from('recipes').update({ recipe: {} }).eq('id', card!.id);
+      expect(edit.error?.code).toBe('42501');
+    },
+  );
 
   it('rejects a bad question before calling Gemini', async () => {
     await expect(ask('x'.repeat(1001))).rejects.toMatchObject({ error: 'message_too_long' });

@@ -50,6 +50,7 @@ Changing a token changes the whole app, in light and dark.
 | A list row or a settings action   | `Row`                                                                                     |
 | A food's picture                  | `Dish`                                                                                    |
 | A chat question and its answer    | `TurnView` in `src/features/assistant/`                                                   |
+| Recipes under an answer           | `RecipeRows` in `src/features/assistant/`                                                 |
 | A quick look without leaving      | `BottomSheet`                                                                             |
 | Pick one of a few                 | `Segments` (`kind="tabs"` to filter, `"choice"` in forms)                                 |
 | Pick several                      | `TickMark` inside a pressable with the `checkbox` role; `PickMany` when more can be typed |

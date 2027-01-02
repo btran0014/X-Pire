@@ -6,16 +6,18 @@ import { callGemini } from '../_shared/gemini.ts';
 import { addDays, RequestError } from '../_shared/logic.ts';
 import { admin, json, requireUser, servePost } from '../_shared/server.ts';
 import {
-  cleanReply,
   EXPIRED_GRACE_DAYS,
-  geminiRequestBody,
+  geminiRequestBodies,
   MAX_HISTORY,
+  parseAnswer,
   titleFrom,
   validateRequest,
+  type Answer,
   type ChatMessage,
   type KitchenItem,
   type Preferences,
 } from './logic.ts';
+import type { Recipe } from './recipes.ts';
 
 const MODEL = Deno.env.get('ASSISTANT_MODEL') ?? 'gemini-3.5-flash-lite';
 const PER_USER_PER_HOUR = Number(Deno.env.get('ASSISTANT_LIMIT_PER_USER_HOUR') ?? 30);
@@ -34,13 +36,18 @@ servePost('kitchen-assistant', 'Something went wrong. Try asking again.', async 
   const savedAnswer = async () => {
     const { data, error } = await userClient
       .from('chat_messages')
-      .select('conversation_id, content')
+      .select('conversation_id, content, recipes(id, recipe, cooked_at)')
       .eq('request_id', body.requestId)
       .eq('role', 'assistant')
+      .order('position', { referencedTable: 'recipes' })
       .maybeSingle();
     if (error) throw error;
     return (
-      data && { conversationId: data.conversation_id as string, reply: data.content as string }
+      data && {
+        conversationId: data.conversation_id as string,
+        reply: data.content as string,
+        recipes: data.recipes,
+      }
     );
   };
   const saved = await savedAnswer();
@@ -57,19 +64,26 @@ servePost('kitchen-assistant', 'Something went wrong. Try asking again.', async 
         .maybeSingle(),
       userClient
         .from('chat_messages')
-        .select('role, content')
+        .select('role, content, recipes(recipe)')
         .eq('conversation_id', body.conversationId)
         .order('seq', { ascending: false })
+        .order('position', { referencedTable: 'recipes' })
         .limit(MAX_HISTORY),
     ]);
     if (conversation.error || messages.error) throw conversation.error ?? messages.error;
     if (!conversation.data) throw conversationGone();
-    history = (messages.data as ChatMessage[]).reverse();
+    history = messages.data
+      .map(({ role, content, recipes }): ChatMessage => ({
+        role,
+        content,
+        recipes: (recipes as { recipe: Recipe }[]).map((r) => r.recipe),
+      }))
+      .reverse();
   }
   const [items, preferences] = await Promise.all([
     userClient
       .from('items')
-      .select('name, quantity, storage, expires_on')
+      .select('id, name, quantity, storage, expires_on')
       .eq('status', 'active')
       .gte('expires_on', addDays(body.today, -EXPIRED_GRACE_DAYS))
       .order('expires_on', { ascending: true }),
@@ -104,15 +118,14 @@ servePost('kitchen-assistant', 'Something went wrong. Try asking again.', async 
   }
 
   // --- Ask ----------------------------------------------------------------------------------
-  const reply = await ask(
-    geminiRequestBody({
-      message: body.message,
-      today: body.today,
-      items: items.data as KitchenItem[],
-      preferences: preferences.data as Preferences | null,
-      history,
-    }),
-  );
+  const { reply, recipes } = await ask({
+    message: body.message,
+    today: body.today,
+    items: items.data as KitchenItem[],
+    preferences: preferences.data as Preferences | null,
+    history,
+    canShow: body.canShow,
+  });
 
   // --- Save ---------------------------------------------------------------------------------
   const turnSaved = await admin.rpc('save_chat_turn', {
@@ -121,30 +134,31 @@ servePost('kitchen-assistant', 'Something went wrong. Try asking again.', async 
     p_title: titleFrom(body.message),
     p_question: body.message,
     p_answer: reply,
+    p_recipes: recipes,
     p_conversation_id: body.conversationId,
   });
-  if (turnSaved.error?.code === UNIQUE_VIOLATION) {
-    // The same request arrived twice and the other one finished first.
-    const other = await savedAnswer();
-    if (other) return json(200, other);
-  }
   if (turnSaved.error?.code === FOREIGN_KEY_VIOLATION) throw conversationGone();
-  if (turnSaved.error) throw turnSaved.error;
+  // Already saved means the same request arrived twice and the other one finished first.
+  if (turnSaved.error && turnSaved.error.code !== UNIQUE_VIOLATION) throw turnSaved.error;
 
-  return json(200, { conversationId: turnSaved.data as string, reply });
+  const answer = await savedAnswer();
+  // Deleted in the moment between saving and reading.
+  if (!answer) throw conversationGone();
+  return json(200, answer);
 });
 
-async function ask(request: unknown): Promise<string> {
+async function ask(input: Parameters<typeof geminiRequestBodies>[0]): Promise<Answer> {
   try {
-    return cleanReply(
+    return parseAnswer(
       await callGemini({
         model: MODEL,
-        bodies: [request],
+        bodies: geminiRequestBodies(input),
         messages: {
           notConfigured: "The kitchen assistant isn't set up yet.",
           failed: "The AI service couldn't answer that. Try again in a minute.",
         },
       }),
+      input,
     );
   } catch (error) {
     // Nothing usable came back, for example because the AI refused.

@@ -11,9 +11,15 @@ export function toTurns(messages: readonly ChatMessage[]): Turn[] {
   for (const message of messages) {
     const last = turns.at(-1);
     if (message.role === 'user') {
-      turns.push({ requestId: message.requestId, question: message.content, answer: null });
+      turns.push({
+        requestId: message.requestId,
+        question: message.content,
+        answer: null,
+        recipes: [],
+      });
     } else if (last?.requestId === message.requestId) {
       last.answer = message.content;
+      last.recipes = message.recipes;
     }
     // An answer without its question is the cut-off start of a long chat: left out.
   }

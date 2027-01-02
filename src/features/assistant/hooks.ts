@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useUpdateItems } from '@/features/items/hooks';
 import { useUserId } from '@/providers/auth-provider';
 
 import {
@@ -7,13 +8,16 @@ import {
   fetchConversations,
   fetchMessages,
   fetchPreferences,
+  fetchRecipe,
+  markCooked,
   savePreferences,
 } from './api';
-import type { Conversation, Preferences } from './types';
+import type { ChatMessage, Conversation, Preferences } from './types';
 
 export const assistantKeys = {
   conversations: ['assistant', 'conversations'] as const,
   messages: (id: string) => ['assistant', 'messages', id] as const,
+  recipe: (id: string) => ['assistant', 'recipe', id] as const,
   preferences: ['assistant', 'preferences'] as const,
 };
 
@@ -41,6 +45,37 @@ export function useDeleteConversation() {
       queryClient.setQueryData(assistantKeys.messages(id), []);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: assistantKeys.conversations }),
+  });
+}
+
+export function useRecipe(id: string) {
+  const queryClient = useQueryClient();
+  return useQuery({
+    queryKey: assistantKeys.recipe(id),
+    queryFn: () => fetchRecipe(id),
+    // Show the copy from the open chat instantly while the fresh one loads.
+    placeholderData: () =>
+      queryClient
+        .getQueriesData<ChatMessage[]>({ queryKey: ['assistant', 'messages'] })
+        .flatMap(([, messages]) => messages ?? [])
+        .flatMap((message) => message.recipes)
+        .find((recipe) => recipe.id === id),
+  });
+}
+
+/** "I made this": marks the food that was finished as used up, and the recipe as cooked. */
+export function useMadeRecipe() {
+  const queryClient = useQueryClient();
+  const updateFood = useUpdateItems();
+  return useMutation({
+    mutationFn: async ({ id, usedUp }: { id: string; usedUp: readonly string[] }) => {
+      // Food first: that is what the kitchen list needs.
+      if (usedUp.length > 0) {
+        await updateFood.mutateAsync({ ids: usedUp, changes: { status: 'consumed' } });
+      }
+      await markCooked(id, new Date().toISOString());
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['assistant'] }),
   });
 }
 

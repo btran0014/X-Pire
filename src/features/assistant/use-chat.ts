@@ -55,8 +55,8 @@ export function useChat() {
         assistantKeys.messages(answer.conversationId),
         (old) => [
           ...(old ?? []),
-          { requestId, role: 'user', content: text },
-          { requestId, role: 'assistant', content: answer.reply },
+          { requestId, role: 'user', content: text, recipes: [] },
+          { requestId, role: 'assistant', content: answer.reply, recipes: answer.recipes },
         ],
       );
       void queryClient.invalidateQueries({ queryKey: assistantKeys.conversations });

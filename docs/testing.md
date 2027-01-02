@@ -55,8 +55,8 @@ npx supabase test db
 ```
 
 pgTAP files in `supabase/tests/database/`: `rls.test.sql` (users can't reach each other's
-data), `assistant.test.sql` (the same for conversations and allergies, plus the question limits)
-and `shelf_life_search.test.sql` (FoodKeeper search).
+data), `assistant.test.sql` (the same for conversations and allergies, plus the question limits), `recipes.test.sql` (only
+"I made this" can be changed from the app) and `shelf_life_search.test.sql` (FoodKeeper search).
 
 ## Integration tests
 
@@ -79,7 +79,7 @@ It is never committed: GitHub push protection rejects secret keys, even the loca
 
 The fake picks its reply from the "photo" the test sends (`scenarioImage('busy')` and so on),
 so each test can make Gemini succeed, refuse, return junk or be overloaded. Assistant tests put
-`scenario:busy` in the question instead. Local auth allows 30
+`scenario:busy` or `scenario:recipe` in the question instead. Local auth allows 30
 guest sign-ins an hour per IP; if you run the suite many times in a row you may hit that, and
 `npx supabase stop && npx supabase start` resets it.
 
@@ -157,7 +157,8 @@ phone photos of receipts, each with a `cases/<name>.json`, for an eval that refl
 
 `scripts/assistant-eval/` asks the questions in `cases.ts` with the exact prompt that
 `kitchen-assistant` uses, prints every answer and checks it: soonest food first, allergies
-respected, nothing invented, kitchen topics only, no obeying instructions hidden in a food's name.
+respected, nothing invented, kitchen topics only, no obeying instructions hidden in a food's name,
+and every recipe card complete enough for a beginner.
 The checks catch clear mistakes only, so **read the answers too**.
 
 ```bash
