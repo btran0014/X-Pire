@@ -34,7 +34,7 @@ export type Database = {
       };
       chat_messages: {
         Row: {
-          actions: Json;
+          actions: NonNullable<Json>;
           actions_applied: Json | null;
           content: string;
           conversation_id: string;
@@ -46,7 +46,7 @@ export type Database = {
           user_id: string;
         };
         Insert: {
-          actions?: Json;
+          actions?: NonNullable<Json>;
           actions_applied?: Json | null;
           content: string;
           conversation_id: string;
@@ -58,7 +58,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
-          actions?: Json;
+          actions?: NonNullable<Json>;
           actions_applied?: Json | null;
           content?: string;
           conversation_id?: string;
