@@ -11,9 +11,11 @@ import {
   describePreferences,
   EXPIRED_GRACE_DAYS,
   EXPIRING_SOON_DAYS,
-  geminiRequestBody,
+  geminiRequestBodies,
   MAX_ITEMS,
   MAX_MESSAGE_CHARS,
+  parseAnswer,
+  systemPrompt,
   titleFrom,
   validateRequest,
   type KitchenItem,
@@ -25,9 +27,11 @@ const valid = {
   message: 'What can I cook?',
   today: TODAY,
   requestId: '3f0c8a52-6f0e-4d3e-9a55-1f2f4b6c7d80',
+  canShow: [],
 };
 
 const food = (name: string, days: number, extra: Partial<KitchenItem> = {}): KitchenItem => ({
+  id: `id of ${name}`,
   name,
   quantity: 1,
   storage: 'fridge',
@@ -55,6 +59,15 @@ describe('validateRequest', () => {
   it('treats a missing conversation as a new one', () => {
     const { conversationId, ...rest } = valid;
     expect(validateRequest(rest).conversationId).toBe(conversationId);
+  });
+
+  it('takes only the cards it knows, and none from an app that does not say', () => {
+    const { canShow, ...old } = valid;
+    expect(validateRequest(old).canShow).toEqual(canShow);
+    expect(validateRequest({ ...valid, canShow: 'recipes' }).canShow).toEqual([]);
+    expect(validateRequest({ ...valid, canShow: ['videos', 'recipes'] }).canShow).toEqual([
+      'recipes',
+    ]);
   });
 
   it.each([
@@ -165,9 +178,9 @@ describe('describePreferences', () => {
   });
 });
 
-describe('geminiRequestBody', () => {
+describe('geminiRequestBodies', () => {
   it('sends earlier messages, then the current kitchen with the question', () => {
-    const body = geminiRequestBody({
+    const [body, ...others] = geminiRequestBodies({
       message: 'Make it vegetarian',
       today: TODAY,
       items: [food('Spinach', 1)],
@@ -176,13 +189,90 @@ describe('geminiRequestBody', () => {
         { role: 'user', content: 'Dinner?' },
         { role: 'assistant', content: 'Chicken and spinach.' },
       ],
+      canShow: [],
     });
+    expect(others).toEqual([]);
     expect(body.contents.map((c) => c.role)).toEqual(['user', 'model', 'user']);
     const question = body.contents[2]?.parts[0]?.text ?? '';
     expect(question).toContain('Today is Thu, Dec 31.');
     expect(question).toContain('- Spinach | quantity 1 | fridge | use by tomorrow');
     expect(question).toContain('Allergies: Peanuts');
     expect(question.endsWith('Question: Make it vegetarian')).toBe(true);
+  });
+
+  it('asks for cards only when the app can show them', () => {
+    expect(systemPrompt([])).not.toMatch(/JSON|card/);
+    expect(systemPrompt(['recipes'])).toMatch(/Reply with JSON only/);
+  });
+
+  it('asks for recipes as JSON, with refs only on food that may be cooked', () => {
+    const recipe = parseAnswer(JSON.stringify(ANSWER), kitchen).recipes;
+    const bodies = geminiRequestBodies({
+      ...kitchen,
+      message: 'Make it vegan',
+      history: [{ role: 'assistant', content: 'Try this.', recipes: recipe }],
+    });
+    expect(bodies).toHaveLength(3);
+    const [earlier, question] = bodies[0].contents.map((c) => c.parts[0]!.text);
+    expect(question).toContain('- Ham | quantity 1');
+    expect(question).toContain('- i2 | Spinach | quantity 1');
+    expect(JSON.parse(earlier!)).toMatchObject({
+      reply: 'Try this.',
+      recipes: [{ title: 'Spinach and ham toast', ingredients: [{ ref: 'i2' }, { ref: null }] }],
+    });
+  });
+});
+
+const kitchen = {
+  today: TODAY,
+  items: [food('Spinach', 1), food('Ham', -1)],
+  preferences: { allergies: [], diet: ['Gluten-free'], dislikes: [], servings: 2 },
+  canShow: ['recipes'] as const,
+};
+const ANSWER = {
+  reply: 'Use the spinach (i2) **first**.',
+  recipes: [
+    {
+      title: 'Spinach and ham toast',
+      ingredients: [
+        { name: 'Spinach', ref: 'i2', amount: 1, unit: 'cup' },
+        { name: 'Ham', ref: 'i1', amount: 2, unit: 'slice' },
+      ],
+      steps: [{ text: 'Put it on toast.' }],
+    },
+  ],
+};
+
+describe('parseAnswer', () => {
+  it('reads the reply and the recipes, and never cooks with food past its date', () => {
+    const { reply, recipes } = parseAnswer('```json\n' + JSON.stringify(ANSWER) + '\n```', kitchen);
+    expect(reply).toBe('Use the spinach first.');
+    expect(recipes[0]!.ingredients.map((i) => [i.name, i.source])).toEqual([
+      ['Spinach', 'kitchen'],
+      ['Ham', 'buy'],
+    ]);
+  });
+
+  it('treats a gluten-free diet like an allergy', () => {
+    expect(parseAnswer(JSON.stringify(ANSWER), kitchen).recipes[0]!.warnings).toEqual([
+      { allergy: 'Gluten-free', food: 'toast' },
+    ]);
+  });
+
+  it('accepts plain words, but not broken JSON or an empty answer', () => {
+    expect(parseAnswer('Eat the spinach.', kitchen)).toEqual({
+      reply: 'Eat the spinach.',
+      recipes: [],
+    });
+    for (const text of ['{"reply": "Eat', '{}', 'null']) {
+      expect(errorOf(() => parseAnswer(text, kitchen)).code).toBe('ai_bad_response');
+    }
+  });
+
+  it('has words to go with cards that came without any', () => {
+    const { reply, recipes } = parseAnswer(JSON.stringify({ recipes: ANSWER.recipes }), kitchen);
+    expect(reply).not.toBe('');
+    expect(recipes).toHaveLength(1);
   });
 });
 

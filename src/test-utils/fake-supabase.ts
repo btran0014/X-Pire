@@ -22,6 +22,7 @@ type Tables = {
   receipts: Row[];
   chat_conversations: Row[];
   chat_messages: Row[];
+  recipes: Row[];
   kitchen_preferences: Row[];
 };
 const noRows = (): Tables => ({
@@ -30,6 +31,7 @@ const noRows = (): Tables => ({
   receipts: [],
   chat_conversations: [],
   chat_messages: [],
+  recipes: [],
   kitchen_preferences: [],
 });
 type Result = { data: unknown; error: Error | null };
@@ -87,7 +89,14 @@ class Backend {
     return id;
   }
 
-  addTurn(conversationId: string, requestId: string, question: string, answer: string) {
+  /** Returns the saved cards, as the function sends them. */
+  addTurn(
+    conversationId: string,
+    requestId: string,
+    question: string,
+    answer: string,
+    recipes: unknown[] = [],
+  ) {
     for (const [role, content] of [
       ['user', question],
       ['assistant', answer],
@@ -103,6 +112,17 @@ class Backend {
         content,
       });
     }
+    const message_id = this.tables.chat_messages.at(-1)!.id;
+    const rows = recipes.map((recipe, position) => ({
+      id: this.newId(),
+      user_id: FAKE_USER_ID,
+      message_id,
+      position,
+      recipe,
+      cooked_at: null as string | null,
+    }));
+    this.tables.recipes.push(...rows);
+    return rows;
   }
 
   takeFailure(name: string): Error | null {
@@ -212,7 +232,8 @@ class Query implements PromiseLike<Result> {
     this.filters.push([column, value]);
     return this;
   }
-  order(column: string, options?: { ascending?: boolean }) {
+  order(column: string, options?: { ascending?: boolean; referencedTable?: string }) {
+    if (options?.referencedTable) return this;
     this.sort.push({ column, ascending: options?.ascending ?? true });
     return this;
   }
@@ -307,7 +328,11 @@ class Query implements PromiseLike<Result> {
     }
 
     if (this.op !== 'select' && !this.returning) return { data: null, error: null };
-    const copies = out.map((row) => ({ ...row }));
+    const copies = out.map((row) =>
+      this.table === 'chat_messages'
+        ? { ...row, recipes: backend.tables.recipes.filter((r) => r.message_id === row.id) }
+        : { ...row },
+    );
     if (this.mode === 'many') return { data: copies, error: null };
     if (this.mode === 'single' && copies.length !== 1) {
       return { data: null, error: new Error(`Expected one row, got ${copies.length}`) };

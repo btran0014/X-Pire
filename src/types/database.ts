@@ -207,6 +207,44 @@ export type Database = {
         };
         Relationships: [];
       };
+      recipes: {
+        Row: {
+          cooked_at: string | null;
+          created_at: string;
+          id: string;
+          message_id: string;
+          position: number;
+          recipe: NonNullable<Json>;
+          user_id: string;
+        };
+        Insert: {
+          cooked_at?: string | null;
+          created_at?: string;
+          id?: string;
+          message_id: string;
+          position: number;
+          recipe: NonNullable<Json>;
+          user_id: string;
+        };
+        Update: {
+          cooked_at?: string | null;
+          created_at?: string;
+          id?: string;
+          message_id?: string;
+          position?: number;
+          recipe?: NonNullable<Json>;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'recipes_message_id_user_id_fkey';
+            columns: ['message_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'chat_messages';
+            referencedColumns: ['id', 'user_id'];
+          },
+        ];
+      };
       shelf_life: {
         Row: {
           category: string | null;
@@ -256,6 +294,7 @@ export type Database = {
           p_answer: string;
           p_conversation_id?: string;
           p_question: string;
+          p_recipes?: Json;
           p_request_id: string;
           p_title: string;
           p_user_id: string;

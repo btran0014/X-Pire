@@ -6,7 +6,8 @@
  * Which reply it gives is picked by the "photo": tests send base64 of a scenario name
  * (see `scenarioImage`), and the server decodes it from the request's inline_data. A request with
  * no photo is a question for the kitchen assistant: "scenario:busy" in the question picks a reply,
- * and anything else gets `CHAT_REPLY`.
+ * and anything else gets `CHAT_REPLY`. Without a scenario it ignores that JSON was asked for, which
+ * the function must cope with.
  */
 import { createServer, type Server } from 'node:http';
 
@@ -64,6 +65,29 @@ const LONG_NAMES_JSON = {
 /** What the fake AI says, in the Markdown it was told not to use. */
 export const CHAT_REPLY = '**Use the spinach first.** It has the least time left.';
 
+/** An answer with one recipe card. Its first ingredient uses the food with ref i1. */
+const RECIPE_ANSWER = {
+  reply: 'Your spinach goes first.',
+  recipes: [
+    {
+      title: 'Spinach omelette',
+      summary: 'Soft and quick.',
+      servings: 2,
+      minutes: 15,
+      difficulty: 'easy',
+      ingredients: [
+        { name: 'Spinach', ref: 'i1', amount: 2, unit: 'cup', note: null },
+        { name: 'Eggs', ref: 'i99', amount: 4, unit: null, note: null },
+      ],
+      steps: [{ text: 'Cook it all.', minutes: 5, done_when: 'the eggs are set' }],
+      tips: [],
+      swaps: [],
+      safe_temperature: null,
+    },
+    { title: 'Half a recipe' },
+  ],
+};
+
 const reply = (text: string) => ({ candidates: [{ content: { parts: [{ text }] } }] });
 
 export type MockGemini = {
@@ -95,7 +119,7 @@ export async function startMockGemini(
               .toString()
               .replace(/^scenario:/, '')
           : (/scenario:([\w-]+)/.exec(question)?.[1] ?? 'chat')
-      ) as Scenario | 'chat' | 'refused';
+      ) as Scenario | 'chat' | 'refused' | 'recipe' | 'recipe-without-schema' | 'cut-off';
       const send = (status: number, payload: unknown) => {
         res.writeHead(status, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify(payload));
@@ -118,6 +142,15 @@ export async function startMockGemini(
             : send(200, reply('```json\n' + JSON.stringify(RECEIPT_JSON) + '\n```'));
         case 'chat':
           return send(200, reply(CHAT_REPLY));
+        case 'recipe-without-schema':
+          if (body?.generationConfig?.responseJsonSchema) {
+            return send(400, { error: { code: 400, message: 'Schema is not supported.' } });
+          }
+          return send(200, reply(JSON.stringify(RECIPE_ANSWER)));
+        case 'recipe':
+          return send(200, reply(JSON.stringify(RECIPE_ANSWER)));
+        case 'cut-off':
+          return send(200, reply(JSON.stringify(RECIPE_ANSWER).slice(0, 200)));
         case 'refused':
           return send(200, { promptFeedback: { blockReason: 'SAFETY' } });
         default:

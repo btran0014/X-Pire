@@ -100,6 +100,7 @@ export default function AssistantScreen() {
                 key={turn.requestId}
                 question={turn.question}
                 answer={turn.answer}
+                recipes={turn.recipes}
                 live={turn === newest && chat.arrived !== null}
                 onLayout={turn === newest && !asked ? scroll.onNewestLayout : undefined}
               />

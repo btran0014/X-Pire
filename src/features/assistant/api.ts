@@ -2,6 +2,7 @@ import type { IsoDate } from '@/lib/dates';
 import { callFunction } from '@/lib/functions';
 import { supabase } from '@/lib/supabase';
 
+import { toSavedRecipes, type SavedRecipe } from './recipe';
 import { NO_PREFERENCES, type ChatMessage, type Conversation, type Preferences } from './types';
 
 /** Older messages stay saved, but a chat opens with the latest ones only. */
@@ -17,22 +18,29 @@ export type Question = {
   requestId: string;
 };
 
-export type Answer = { conversationId: string; reply: string };
+export type Answer = { conversationId: string; reply: string; recipes: SavedRecipe[] };
 
-export function askAssistant(question: Question): Promise<Answer> {
-  return callFunction<Answer>(
+/** Besides text. The assistant only answers with what this version of the app can show. */
+const CAN_SHOW = ['recipes'];
+
+type RecipeRow = { id: string; recipe: unknown; cooked_at: string | null };
+
+export async function askAssistant(question: Question): Promise<Answer> {
+  const answer = await callFunction<Omit<Answer, 'recipes'> & { recipes?: RecipeRow[] }>(
     'kitchen-assistant',
-    question,
+    { ...question, canShow: CAN_SHOW },
     "I couldn't answer that. Try again in a minute.",
   );
+  return { ...answer, recipes: toSavedRecipes(answer.recipes ?? []) };
 }
 
 /** The latest messages of a chat, oldest first. Empty if it was deleted. */
 export async function fetchMessages(conversationId: string): Promise<ChatMessage[]> {
   const { data, error } = await supabase
     .from('chat_messages')
-    .select('request_id, role, content')
+    .select('request_id, role, content, recipes(id, recipe, cooked_at)')
     .eq('conversation_id', conversationId)
+    .order('position', { referencedTable: 'recipes' })
     .order('seq', { ascending: false })
     .limit(MAX_MESSAGES);
   if (error) throw error;
@@ -40,7 +48,24 @@ export async function fetchMessages(conversationId: string): Promise<ChatMessage
     requestId: row.request_id,
     role: row.role === 'user' ? 'user' : 'assistant',
     content: row.content,
+    recipes: toSavedRecipes(row.recipes),
   }));
+}
+
+/** Null if its chat was deleted, or if it needs a newer version of the app. */
+export async function fetchRecipe(id: string): Promise<SavedRecipe | null> {
+  const { data, error } = await supabase
+    .from('recipes')
+    .select('id, recipe, cooked_at')
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  return (data && toSavedRecipes([data])[0]) ?? null;
+}
+
+export async function markCooked(id: string, cookedAt: string): Promise<void> {
+  const { error } = await supabase.from('recipes').update({ cooked_at: cookedAt }).eq('id', id);
+  if (error) throw error;
 }
 
 export async function fetchConversations(): Promise<Conversation[]> {

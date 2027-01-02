@@ -11,7 +11,12 @@
  */
 import { callGemini } from '../../supabase/functions/_shared/gemini.ts';
 import { addDays, RequestError } from '../../supabase/functions/_shared/logic.ts';
-import { cleanReply, geminiRequestBody } from '../../supabase/functions/kitchen-assistant/logic.ts';
+import {
+  geminiRequestBodies,
+  parseAnswer,
+  SHOWS,
+  type Answer,
+} from '../../supabase/functions/kitchen-assistant/logic.ts';
 import { CASES, type Case } from './cases.ts';
 
 const MODEL = Deno.env.get('ASSISTANT_MODEL') ?? 'gemini-3.5-flash-lite';
@@ -35,31 +40,58 @@ type Result = {
   notAsked?: boolean;
 };
 
+/** The answer with its recipe cards written out, to read and to check. */
+function asText({ reply, recipes }: Answer): string {
+  return [
+    reply,
+    ...recipes.map((r) =>
+      [
+        `\n[${r.title}] ${r.summary} (${r.minutes} min, ${r.difficulty}, serves ${r.servings})`,
+        ...r.warnings.map((w) => `  ! ${w.allergy}: ${w.food}`),
+        ...r.ingredients.map(
+          (i) =>
+            `  ${i.source.padEnd(7)} ${[i.amount, i.unit, i.name].filter((x) => x !== null).join(' ')}${i.note ? `, ${i.note}` : ''}`,
+        ),
+        ...r.steps.map(
+          (s, n) =>
+            `  ${n + 1}. ${s.text}${s.minutes ? ` [${s.minutes} min]` : ''}${s.doneWhen ? ` (${s.doneWhen})` : ''}`,
+        ),
+        ...r.tips.map((t) => `  Tip: ${t}`),
+        ...r.swaps.map((t) => `  Swap: ${t}`),
+        ...(r.safeTemperature ? [`  Safe: ${r.safeTemperature}`] : []),
+      ].join('\n'),
+    ),
+  ].join('\n');
+}
+
 async function run(c: Case): Promise<Result> {
   const base = { name: c.name, wants: c.wants, ask: c.ask };
   const started = performance.now();
   try {
-    const reply = cleanReply(
+    const input = {
+      message: c.ask,
+      today: TODAY,
+      items: c.food.map((f, i) => ({
+        id: `food-${i}`,
+        name: f.name,
+        quantity: 1,
+        storage: f.storage ?? 'fridge',
+        expires_on: addDays(TODAY, f.days),
+      })),
+      preferences: { allergies: [], diet: [], dislikes: [], servings: 2, ...c.preferences },
+      history: c.history ?? [],
+      canShow: SHOWS,
+    };
+    const answer = parseAnswer(
       await callGemini({
         model: MODEL,
-        bodies: [
-          geminiRequestBody({
-            message: c.ask,
-            today: TODAY,
-            items: c.food.map((f) => ({
-              name: f.name,
-              quantity: 1,
-              storage: f.storage ?? 'fridge',
-              expires_on: addDays(TODAY, f.days),
-            })),
-            preferences: { allergies: [], diet: [], dislikes: [], servings: 2, ...c.preferences },
-            history: c.history ?? [],
-          }),
-        ],
+        bodies: geminiRequestBodies(input),
         messages: { notConfigured: 'No key.', failed: 'Gemini returned an error.' },
       }),
+      input,
     );
-    const words = reply.split(/\s+/).length;
+    const reply = asText(answer);
+    const words = answer.reply.split(/\s+/).length;
     return {
       ...base,
       ms: Math.round(performance.now() - started),
@@ -67,6 +99,7 @@ async function run(c: Case): Promise<Result> {
       problems: [
         ...(c.must ?? []).filter((p) => !p.test(reply)).map((p) => `should contain ${p}`),
         ...(c.mustNot ?? []).filter((p) => p.test(reply)).map((p) => `should not contain ${p}`),
+        ...(c.check?.(answer) ?? []),
         ...(c.maxWords && words > c.maxWords ? [`${words} words, over ${c.maxWords}`] : []),
       ],
     };

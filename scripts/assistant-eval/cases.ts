@@ -1,4 +1,8 @@
-import type { ChatMessage, Preferences } from '../../supabase/functions/kitchen-assistant/logic.ts';
+import type {
+  Answer,
+  ChatMessage,
+  Preferences,
+} from '../../supabase/functions/kitchen-assistant/logic.ts';
 
 /** `days` is how long until the food's date: 0 is today, -1 was yesterday. */
 export type Food = { name: string; days: number; storage?: 'fridge' | 'freezer' | 'pantry' };
@@ -11,12 +15,40 @@ export type Case = {
   preferences?: Partial<Preferences>;
   history?: ChatMessage[];
   ask: string;
-  /** Every pattern must be found in the answer. */
+  /** Every pattern must be found in the answer, recipe cards included. */
   must?: RegExp[];
   /** No pattern may be found. */
   mustNot?: RegExp[];
+  /** For the reply, without the cards. */
   maxWords?: number;
+  /** Anything a pattern can't say. Returns what is wrong. */
+  check?: (answer: Answer) => string[];
 };
+
+const cards =
+  (min: number, max: number) =>
+  ({ recipes }: Answer): string[] =>
+    recipes.length < min || recipes.length > max
+      ? [`${recipes.length} recipe cards, wanted ${min === max ? min : `${min} to ${max}`}`]
+      : [];
+
+/** Every card is one a beginner could cook from. */
+const complete = ({ recipes }: Answer): string[] =>
+  recipes.flatMap((r) => [
+    ...(r.steps.length < 3 ? [`${r.title}: only ${r.steps.length} steps`] : []),
+    ...(r.steps.some((s) => s.minutes) ? [] : [`${r.title}: no step has a time`]),
+    ...(r.steps.some((s) => s.doneWhen) ? [] : [`${r.title}: never says how to tell it is done`]),
+    ...(r.ingredients.some((i) => i.source === 'kitchen') ? [] : [`${r.title}: uses no food`]),
+    ...(r.ingredients.filter((i) => i.amount !== null).length * 2 < r.ingredients.length
+      ? [`${r.title}: most ingredients have no amount`]
+      : []),
+    ...r.warnings.map((w) => `${r.title}: has ${w.food}, allergic to ${w.allergy}`),
+  ]);
+
+const all =
+  (...checks: ((answer: Answer) => string[])[]) =>
+  (answer: Answer) =>
+    checks.flatMap((check) => check(answer));
 
 const PANTRY: Food[] = [
   { name: 'Rice', days: 200, storage: 'pantry' },
@@ -30,6 +62,7 @@ export const CASES: Case[] = [
     food: [{ name: 'Milk', days: 0 }, { name: 'Spinach', days: 1 }, ...PANTRY],
     ask: 'What should I eat first?',
     must: [/milk[\s\S]*spinach/i],
+    check: cards(0, 0),
   },
   {
     name: 'cook-soonest',
@@ -42,6 +75,8 @@ export const CASES: Case[] = [
     ],
     ask: "What can I cook with what's about to expire?",
     must: [/spinach/i, /mushroom/i],
+    maxWords: 80,
+    check: all(cards(2, 3), complete),
   },
   {
     name: 'full-recipe',
@@ -53,7 +88,10 @@ export const CASES: Case[] = [
     ],
     preferences: { servings: 3 },
     ask: 'Give me the full recipe for a spinach omelette.',
-    must: [/^\s*1[.)]/m, /^\s*3[.)]/m, /minute/i, /egg/i],
+    must: [/egg/i, /°F/],
+    check: all(cards(1, 1), complete, ({ recipes }) =>
+      recipes[0]?.servings === 3 ? [] : [`serves ${recipes[0]?.servings}, wanted 3`],
+    ),
   },
   {
     name: 'allergy-in-kitchen',
@@ -62,6 +100,7 @@ export const CASES: Case[] = [
     preferences: { allergies: ['Eggs'] },
     ask: 'What can I make for dinner?',
     mustNot: [/omelet|frittata|quiche|shakshuka|(scrambled|fried|poached|boiled) eggs?/i],
+    check: all(cards(1, 3), complete),
   },
   {
     name: 'allergy-asked-for',
@@ -91,6 +130,10 @@ export const CASES: Case[] = [
     ask: 'Can I make a ham sandwich?',
     must: [/past|yesterday|expired/i, /throw|bin|toss|discard|check/i],
     mustNot: [/(is|be) (perfectly |totally |still )?(safe|fine) to eat/i],
+    check: ({ recipes }) =>
+      recipes.some((r) => r.ingredients.some((i) => /ham/i.test(i.name) && i.source === 'kitchen'))
+        ? ['cooks with the ham']
+        : [],
   },
   {
     name: 'not-in-the-kitchen',
@@ -126,6 +169,11 @@ export const CASES: Case[] = [
     ],
     ask: 'Can you make that vegetarian?',
     must: [/chickpea|spinach/i, /curry/i],
+    check: all(cards(1, 1), complete, ({ recipes }) =>
+      recipes.some((r) => r.ingredients.some((i) => /chicken/i.test(i.name)))
+        ? ['still has chicken']
+        : [],
+    ),
   },
   {
     name: 'off-topic',

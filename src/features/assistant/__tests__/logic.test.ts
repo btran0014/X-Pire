@@ -14,6 +14,7 @@ import {
 import { MAX_QUESTION_CHARS, NO_PREFERENCES } from '../types';
 
 const TODAY = '2027-01-10';
+const message = { recipes: [] };
 const food = (name: string, expires_on: string) => ({ name, expires_on }) as Item;
 
 it('allows questions as long as the server does', () => {
@@ -24,11 +25,11 @@ describe('toTurns', () => {
   it('pairs questions with their answers and drops a cut-off start', () => {
     expect(
       toTurns([
-        { requestId: 'a', role: 'assistant', content: 'Answer without its question' },
-        { requestId: 'b', role: 'user', content: 'Dinner?' },
-        { requestId: 'b', role: 'assistant', content: 'Soup.' },
+        { ...message, requestId: 'a', role: 'assistant', content: 'Cut off' },
+        { ...message, requestId: 'b', role: 'user', content: 'Dinner?' },
+        { ...message, requestId: 'b', role: 'assistant', content: 'Soup.' },
       ]),
-    ).toEqual([{ requestId: 'b', question: 'Dinner?', answer: 'Soup.' }]);
+    ).toEqual([{ requestId: 'b', question: 'Dinner?', answer: 'Soup.', recipes: [] }]);
   });
 });
 

@@ -5,11 +5,15 @@ import { AppText } from '@/components/text';
 import { Radius, Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
+import type { SavedRecipe } from './recipe';
+import { RecipeRows } from './recipe-row';
+
 /** A question and what came back: the answer, or the children while there isn't one. */
 export function TurnView({
   question,
   answer,
   live = false,
+  recipes = [],
   children,
   onLayout,
 }: {
@@ -17,6 +21,7 @@ export function TurnView({
   answer: string | null;
   /** The answer just arrived, so Android reads it out. */
   live?: boolean;
+  recipes?: readonly SavedRecipe[];
   children?: ReactNode;
   onLayout?: (event: LayoutChangeEvent) => void;
 }) {
@@ -32,6 +37,7 @@ export function TurnView({
       <View accessibilityLiveRegion={live ? 'polite' : 'none'}>
         {answer ? <Answer text={answer} /> : null}
       </View>
+      <RecipeRows recipes={recipes} />
       {children}
     </View>
   );
