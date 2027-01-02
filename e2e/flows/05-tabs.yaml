@@ -6,9 +6,12 @@ name: Every tab opens
 - assertVisible: '.*Take photo.*'
 - assertVisible: '.*Choose from photos.*'
 - takeScreenshot: scan-tab
+- tapOn: 'Julienne'
+- assertVisible: 'What can I help with\?'
+- takeScreenshot: assistant-tab
 - tapOn: 'Settings'
 - assertVisible: 'Guest account'
-# Reminders is the second card, below the fold.
+# Reminders is below the fold.
 - scrollUntilVisible:
     element: 'Reminders'
 - takeScreenshot: settings-tab

@@ -38,22 +38,23 @@ Changing a token changes the whole app, in light and dark.
 
 ## Which component?
 
-| I need                            | Use                                                                |
-| --------------------------------- | ------------------------------------------------------------------ |
-| Any text                          | `AppText` with a `variant` and `color`                             |
-| A screen that scrolls             | `SheetScreen` (`door`, `footer` and `header` are optional)         |
-| A screen that is a long list      | `DoorBackdrop` + `FlatList` with `SheetTop` and `SheetRow`         |
-| The title of a tab screen         | `DoorHeader`                                                       |
-| A titled group                    | `Section`                                                          |
-| The main action, always in reach  | `Button` inside `BottomBar`                                        |
-| An action known by its icon       | `IconButton` (its `label` is required)                             |
-| A list row or a settings action   | `Row`                                                              |
-| A food's picture                  | `Dish`                                                             |
-| A quick look without leaving      | `BottomSheet`                                                      |
-| Pick one of a few                 | `Segments` (`kind="tabs"` to filter, `"choice"` in forms)          |
-| Pick several                      | `TickMark` inside a pressable with the `checkbox` role             |
-| Form fields                       | `Field` + `Input`, `FieldRow`, `DateField`, `TimeField`, `Stepper` |
-| Loading, empty, error, permission | `Message` (whole screen) or `Notice` (one line)                    |
+| I need                            | Use                                                                                       |
+| --------------------------------- | ----------------------------------------------------------------------------------------- |
+| Any text                          | `AppText` with a `variant` and `color`                                                    |
+| A screen that scrolls             | `SheetScreen` (`door`, `footer` and `header` are optional)                                |
+| A screen that is a long list      | `DoorBackdrop` + `FlatList` with `SheetTop` and `SheetRow`                                |
+| The title of a tab screen         | `DoorHeader`                                                                              |
+| A titled group                    | `Section`                                                                                 |
+| The main action, always in reach  | `Button` inside `BottomBar`                                                               |
+| An action known by its icon       | `IconButton` (its `label` is required)                                                    |
+| A list row or a settings action   | `Row`                                                                                     |
+| A food's picture                  | `Dish`                                                                                    |
+| A chat question and its answer    | `TurnView` in `src/features/assistant/`                                                   |
+| A quick look without leaving      | `BottomSheet`                                                                             |
+| Pick one of a few                 | `Segments` (`kind="tabs"` to filter, `"choice"` in forms)                                 |
+| Pick several                      | `TickMark` inside a pressable with the `checkbox` role; `PickMany` when more can be typed |
+| Form fields                       | `Field` + `Input`, `FieldRow`, `DateField`, `TimeField`, `Stepper`                        |
+| Loading, empty, error, permission | `Message` (whole screen) or `Notice` (one line)                                           |
 
 ## Add a screen
 
